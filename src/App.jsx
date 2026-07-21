@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Minus, Plus, Radar, Settings, X } from 'lucide-react';
 import './App.css';
 import { fetchGoogleCalendarIcs } from './utils/googleCalendarIcs';
 import {
@@ -29,36 +30,9 @@ const TRACK_SHADOW = 'inset 0 0 0 1px rgba(148, 163, 184, 0.12)';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const VIEW_MODE_LABELS = {
-  day: '日视图',
-  week: '周视图',
+  day: '日',
+  week: '周',
 };
-
-function RadarIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 4v2M20 12h-2M12 20v-2M4 12h2M12 12l5-5" />
-    </svg>
-  );
-}
-
-function SettingsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.97 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.52-1.03H3v-4h.08A1.7 1.7 0 0 0 4.6 8.97a1.7 1.7 0 0 0-.34-1.88l-.06-.06L7.03 4.2l.06.06A1.7 1.7 0 0 0 8.97 4.6 1.7 1.7 0 0 0 10 3.08V3h4v.08a1.7 1.7 0 0 0 1.03 1.52 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.92 10H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z" />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
 
 function startOfToday() {
   const now = new Date();
@@ -97,7 +71,7 @@ function formatRange(start, displayEnd) {
   return startText === endText ? startText : `${startText} → ${endText}`;
 }
 
-function useElementWidth(defaultWidth = DEFAULT_TIMELINE_WIDTH) {
+function useElementWidth(defaultWidth = DEFAULT_TIMELINE_WIDTH, refreshKey = null) {
   const ref = useRef(null);
   const [width, setWidth] = useState(defaultWidth);
 
@@ -130,7 +104,7 @@ function useElementWidth(defaultWidth = DEFAULT_TIMELINE_WIDTH) {
       window.removeEventListener('resize', update);
       if (frameId) cancelAnimationFrame(frameId);
     };
-  }, []);
+  }, [refreshKey]);
 
   return [ref, width];
 }
@@ -485,7 +459,7 @@ export default function App() {
   const [activePage, setActivePage] = useState('radar');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
-  const [isLegendOpenMobile, setIsLegendOpenMobile] = useState(false);
+  const [isLegendOpen, setIsLegendOpen] = useState(false);
 
   useEffect(() => {
     if (!icsUrl) {
@@ -529,7 +503,10 @@ export default function App() {
     setHoveredSegment(null);
   }, [viewMode]);
 
-  const [legendMeasureRef, legendTimelineWidth] = useElementWidth();
+  const [legendMeasureRef, legendTimelineWidth] = useElementWidth(
+    DEFAULT_TIMELINE_WIDTH,
+    isLegendOpen
+  );
   const [listMeasureRef, listTimelineWidth] = useElementWidth();
 
   const legendProfile = useMemo(
@@ -726,101 +703,98 @@ export default function App() {
       <main className="app-page" onClick={handleGlobalSurfaceClick}>
         {activePage === 'radar' ? (
           <div className="app-shell">
-        <section className="hero-card">
-          <h1>TIME RADAR</h1>
+        <section className={`radar-hero ${isLegendOpen ? 'radar-hero--expanded' : ''}`}>
+          <div className="radar-hero-summary">
+            <div className="radar-hero-title">
+              <span className="radar-eyebrow">TIME RADAR</span>
+              <strong>时间雷达</strong>
+            </div>
 
-          <div className="hero-grid single-col">
-            <div className="info-card legend-card">
-              <div className="legend-card-head">
-                <div className="info-title legend-title">阅读说明</div>
-
-                <div className="legend-mode-controls">
-                  <div className="mode-switch" role="tablist" aria-label="时间轴模式">
-                    {['day', 'week'].map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        className={`mode-switch-btn ${viewMode === mode ? 'active' : ''}`}
-                        onClick={() => setViewMode(mode)}
-                        aria-selected={viewMode === mode}
-                      >
-                        {VIEW_MODE_LABELS[mode]}
-                      </button>
-                    ))}
-                  </div>
-
+            <div className="radar-hero-controls">
+              <div className="hero-mode-switch" role="tablist" aria-label="时间轴模式">
+                {['day', 'week'].map((mode) => (
                   <button
-                    className="legend-toggle-btn"
-                    onClick={() => setIsLegendOpenMobile((prev) => !prev)}
-                    aria-label={isLegendOpenMobile ? '收起图例' : '展开图例'}
+                    key={mode}
+                    type="button"
+                    className={viewMode === mode ? 'active' : ''}
+                    onClick={() => setViewMode(mode)}
+                    aria-selected={viewMode === mode}
                   >
-                    {isLegendOpenMobile ? '隐藏' : '显示'}
+                    {VIEW_MODE_LABELS[mode]}
                   </button>
-                </div>
+                ))}
               </div>
 
-              <div
-                className={[
-                  'legend-card-body',
-                  isLegendOpenMobile ? 'mobile-open' : 'mobile-collapsed',
-                ].join(' ')}
+              <button
+                type="button"
+                className="hero-toggle"
+                onClick={() => setIsLegendOpen((prev) => !prev)}
+                aria-expanded={isLegendOpen}
+                aria-controls="radar-legend"
+                aria-label={isLegendOpen ? '收起图例' : '展开图例'}
               >
-                <div className="legend-explain">
-                  紫色表示距离事件开始的等待时间，绿色表示事件占用的日期。在桌面端悬停可预览时间段，点击或轻触可固定显示详情。
+                {isLegendOpen ? <Minus size={19} /> : <Plus size={19} />}
+              </button>
+            </div>
+          </div>
+
+          {isLegendOpen && (
+            <div className="radar-legend" id="radar-legend">
+              <div className="legend-explain">
+                紫色表示距离事件开始的等待时间，绿色表示事件占用的日期。在桌面端悬停可预览时间段，点击或轻触可固定显示详情。
+              </div>
+
+              <div className="axis-demo-wrap">
+                <div ref={legendMeasureRef} className="timeline-width-probe" />
+
+                <TimelineTrack
+                  profile={legendProfile}
+                  onPointerLeave={() => setHoveredSegment(null)}
+                  onBackgroundActivate={() => { setSelectedSegment(null); setHoveredSegment(null); }}
+                >
+                  {legendExample?.waitSegment && (
+                    <div
+                      style={buildBarStyle({
+                        left: legendExample.waitSegment.left,
+                        width: legendExample.waitSegment.width,
+                        color: COLOR_WAIT,
+                        radius: '999px',
+                        isSelected: false,
+                      })}
+                    />
+                  )}
+
+                  {legendExample?.durationSegment && (
+                    <div
+                      style={buildBarStyle({
+                        left: legendExample.durationSegment.left,
+                        width: legendExample.durationSegment.width,
+                        color: COLOR_DURATION,
+                        radius: '999px',
+                        isSelected: false,
+                      })}
+                    />
+                  )}
+                </TimelineTrack>
+
+                <div className="axis-ticks" style={{ width: '100%' }}>
+                  {legendProfile.axisTicks.map((tick) => (
+                    <div key={tick.label} className="tick" style={{ left: `${tick.left}px` }}>
+                      {tick.label}
+                    </div>
+                  ))}
                 </div>
 
-                <div className="axis-demo-wrap">
-                  <div ref={legendMeasureRef} className="timeline-width-probe" />
-
-                  <TimelineTrack
-                    profile={legendProfile}
-                    onPointerLeave={() => setHoveredSegment(null)}
-                    onBackgroundActivate={() => { setSelectedSegment(null); setHoveredSegment(null); }}
-                  >
-                    {legendExample?.waitSegment && (
-                      <div
-                        style={buildBarStyle({
-                          left: legendExample.waitSegment.left,
-                          width: legendExample.waitSegment.width,
-                          color: COLOR_WAIT,
-                          radius: '999px',
-                          isSelected: false,
-                        })}
-                      />
-                    )}
-
-                    {legendExample?.durationSegment && (
-                      <div
-                        style={buildBarStyle({
-                          left: legendExample.durationSegment.left,
-                          width: legendExample.durationSegment.width,
-                          color: COLOR_DURATION,
-                          radius: '999px',
-                          isSelected: false,
-                        })}
-                      />
-                    )}
-                  </TimelineTrack>
-
-                  <div className="axis-ticks" style={{ width: '100%' }}>
-                    {legendProfile.axisTicks.map((tick) => (
-                      <div key={tick.label} className="tick" style={{ left: `${tick.left}px` }}>
-                        {tick.label}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="axis-rule-row">
-                    {profile.pills.map((pill) => (
-                      <span key={pill.label} className={`rule-pill ${pill.kind}`}>
-                        {pill.label}
-                      </span>
-                    ))}
-                  </div>
+                <div className="axis-rule-row">
+                  {profile.pills.map((pill) => (
+                    <span key={pill.label} className={`rule-pill ${pill.kind}`}>
+                      {pill.label}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
           {(error || loading) && (
             <div className="top-status-stack">
@@ -962,7 +936,7 @@ export default function App() {
         ) : (
           <div className="settings-shell">
             <header className="settings-page-header">
-              <span className="settings-eyebrow">偏好设置</span>
+              <span className="settings-eyebrow">PREFERENCES</span>
               <h1>设置</h1>
               <p>管理日历数据源与本地手动事件。</p>
             </header>
@@ -1052,7 +1026,7 @@ export default function App() {
           onClick={() => navigateTo('radar')}
           aria-current={activePage === 'radar' ? 'page' : undefined}
         >
-          <span className="app-nav-icon"><RadarIcon /></span>
+          <span className="app-nav-icon"><Radar size={22} /></span>
           <span>雷达</span>
         </button>
 
@@ -1062,7 +1036,7 @@ export default function App() {
           onClick={openQuickAdd}
           aria-label="添加事件"
         >
-          <span className="app-nav-icon"><PlusIcon /></span>
+          <span className="app-nav-icon"><Plus size={26} /></span>
           <span>添加</span>
         </button>
 
@@ -1072,7 +1046,7 @@ export default function App() {
           onClick={() => navigateTo('settings')}
           aria-current={activePage === 'settings' ? 'page' : undefined}
         >
-          <span className="app-nav-icon"><SettingsIcon /></span>
+          <span className="app-nav-icon"><Settings size={22} /></span>
           <span>设置</span>
         </button>
       </nav>
@@ -1099,7 +1073,7 @@ export default function App() {
             </div>
 
             <button className="sheet-close-btn" onClick={closeQuickAdd}>
-              ✕
+              <X size={20} />
             </button>
           </div>
 
