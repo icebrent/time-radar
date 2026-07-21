@@ -33,6 +33,33 @@ const VIEW_MODE_LABELS = {
   week: '周视图',
 };
 
+function RadarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 4v2M20 12h-2M12 20v-2M4 12h2M12 12l5-5" />
+    </svg>
+  );
+}
+
+function SettingsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.97 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.52-1.03H3v-4h.08A1.7 1.7 0 0 0 4.6 8.97a1.7 1.7 0 0 0-.34-1.88l-.06-.06L7.03 4.2l.06.06A1.7 1.7 0 0 0 8.97 4.6 1.7 1.7 0 0 0 10 3.08V3h4v.08a1.7 1.7 0 0 0 1.03 1.52 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.92 10H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
 function startOfToday() {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -455,7 +482,7 @@ export default function App() {
   const [manualError, setManualError] = useState('');
   const [editingId, setEditingId] = useState(null);
 
-  const [isManageDrawerOpen, setIsManageDrawerOpen] = useState(false);
+  const [activePage, setActivePage] = useState('radar');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [isLegendOpenMobile, setIsLegendOpenMobile] = useState(false);
@@ -619,7 +646,6 @@ export default function App() {
     setManualStartDate(event.rawStartInput || toDateText(event.start));
     setManualEndDate(event.rawEndInput || toDateText(event.displayEnd || event.start));
     setManualError('');
-    setIsManageDrawerOpen(false);
     setIsQuickAddOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -678,24 +704,28 @@ export default function App() {
   function handleGlobalSurfaceClick(e) {
     if (e.target.closest('.timeline-bar-btn')) return;
     if (e.target.closest('.timeline-tooltip')) return;
-    if (e.target.closest('.manage-drawer')) return;
     if (e.target.closest('.quick-sheet')) return;
 
     setSelectedSegment(null);
     setHoveredSegment(null);
-
-    if (isManageDrawerOpen) {
-      setIsManageDrawerOpen(false);
-    }
 
     if (isQuickAddOpen) {
       closeQuickAdd();
     }
   }
 
+  function navigateTo(page) {
+    setActivePage(page);
+    setSelectedSegment(null);
+    setHoveredSegment(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   return (
-    <div className="app-page" onClick={handleGlobalSurfaceClick}>
-      <div className="app-shell">
+    <div className="app-layout">
+      <main className="app-page" onClick={handleGlobalSurfaceClick}>
+        {activePage === 'radar' ? (
+          <div className="app-shell">
         <section className="hero-card">
           <h1>TIME RADAR</h1>
 
@@ -928,57 +958,29 @@ export default function App() {
             })}
           </div>
         </section>
-      </div>
-
-      <div className="fab-stack">
-        <button className="fab fab-manage" onClick={() => setIsManageDrawerOpen(true)}>
-          管理
-        </button>
-        <button className="fab fab-add" onClick={openQuickAdd}>
-          +
-        </button>
-      </div>
-
-      <div
-        className={`drawer-overlay ${isManageDrawerOpen ? 'open' : ''}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          setSelectedSegment(null);
-          setHoveredSegment(null);
-          setIsManageDrawerOpen(false);
-        }}
-      >
-        <aside
-          className={`manage-drawer ${isManageDrawerOpen ? 'open' : ''}`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="drawer-head">
-            <button className="drawer-back-btn" onClick={() => setIsManageDrawerOpen(false)}>
-              ← 返回
-            </button>
-            <div className="drawer-head-copy">
-              <div className="drawer-title">管理与数据源</div>
-              <div className="drawer-subtitle">ICS 设置与本地手动事件</div>
-            </div>
           </div>
+        ) : (
+          <div className="settings-shell">
+            <header className="settings-page-header">
+              <span className="settings-eyebrow">偏好设置</span>
+              <h1>设置</h1>
+              <p>管理日历数据源与本地手动事件。</p>
+            </header>
 
-          <div className="drawer-body">
-            <div className="drawer-section">
-              <div className="drawer-section-title">谷歌日历 ICS</div>
-              <div className="drawer-section-subtitle">
-                长期保存的数据源设置。粘贴一次，需要时即可刷新。
-              </div>
+            <section className="settings-card">
+              <h2>谷歌日历 ICS</h2>
+              <p>长期保存的数据源设置。粘贴一次，需要时即可刷新。</p>
 
-              <div className="drawer-field-stack">
+              <div className="settings-field-stack">
                 <input
-                  className="ics-input drawer-input"
+                  className="ics-input settings-input"
                   type="text"
                   value={icsInput}
                   onChange={(e) => setIcsInput(e.target.value)}
                   placeholder="粘贴谷歌日历 ICS 地址或 /ics/... 代理地址"
                 />
 
-                <div className="drawer-btn-row">
+                <div className="settings-btn-row">
                   <button className="ics-btn" onClick={handleLoadCalendar} disabled={loading}>
                     {loading ? '加载中...' : '加载日历'}
                   </button>
@@ -991,24 +993,19 @@ export default function App() {
                   </button>
                 </div>
               </div>
-            </div>
 
-            <div className="drawer-divider" />
+              {error && <div className="status-card error settings-status">{error}</div>}
+              {loading && <div className="status-card settings-status">正在同步谷歌日历...</div>}
+            </section>
 
-            <div className="drawer-section">
-              <div className="drawer-section-top">
+            <section className="settings-card">
+              <div className="settings-section-top">
                 <div>
-                  <div className="drawer-section-title">手动事件</div>
-                  <div className="drawer-section-subtitle">{manualEvents.length} 个本地事件</div>
+                  <h2>手动事件</h2>
+                  <p>{manualEvents.length} 个本地事件</p>
                 </div>
 
-                <button
-                  className="ics-btn ghost drawer-add-btn"
-                  onClick={() => {
-                    setIsManageDrawerOpen(false);
-                    openQuickAdd();
-                  }}
-                >
+                <button className="ics-btn ghost settings-add-btn" onClick={openQuickAdd}>
                   + 添加
                 </button>
               </div>
@@ -1016,7 +1013,7 @@ export default function App() {
               {manualEvents.length === 0 ? (
                 <div className="empty-manual">暂无手动事件</div>
               ) : (
-                <div className="manual-drawer-list">
+                <div className="manual-settings-list">
                   {manualEvents.map((event) => (
                     <div key={event.id} className="manual-item">
                       <div className="manual-item-main">
@@ -1043,10 +1040,42 @@ export default function App() {
                   ))}
                 </div>
               )}
-            </div>
+            </section>
           </div>
-        </aside>
-      </div>
+        )}
+      </main>
+
+      <nav className="app-nav" aria-label="主导航">
+        <button
+          type="button"
+          className={`app-nav-btn ${activePage === 'radar' ? 'active' : ''}`}
+          onClick={() => navigateTo('radar')}
+          aria-current={activePage === 'radar' ? 'page' : undefined}
+        >
+          <span className="app-nav-icon"><RadarIcon /></span>
+          <span>雷达</span>
+        </button>
+
+        <button
+          type="button"
+          className="app-nav-btn app-nav-add"
+          onClick={openQuickAdd}
+          aria-label="添加事件"
+        >
+          <span className="app-nav-icon"><PlusIcon /></span>
+          <span>添加</span>
+        </button>
+
+        <button
+          type="button"
+          className={`app-nav-btn ${activePage === 'settings' ? 'active' : ''}`}
+          onClick={() => navigateTo('settings')}
+          aria-current={activePage === 'settings' ? 'page' : undefined}
+        >
+          <span className="app-nav-icon"><SettingsIcon /></span>
+          <span>设置</span>
+        </button>
+      </nav>
 
       <div
         className={`sheet-overlay ${isQuickAddOpen ? 'open' : ''}`}
