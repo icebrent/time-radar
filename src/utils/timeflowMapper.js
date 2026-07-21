@@ -18,9 +18,9 @@ function buildDayProfile(width) {
     daySegDays: 7,
     weekSegEndDays: 30,
     pills: [
-      { label: 'Day scale', kind: 'day' },
-      { label: 'Week scale', kind: 'week' },
-      { label: 'Month scale', kind: 'month' },
+      { label: '日刻度', kind: 'day' },
+      { label: '周刻度', kind: 'week' },
+      { label: '月刻度', kind: 'month' },
     ],
   };
 }
@@ -33,8 +33,8 @@ function buildWeekProfile(width) {
     nearWidth: width * (280 / DEFAULT_TIMELINE_WIDTH),
     primaryDivisions: 4,
     pills: [
-      { label: 'Week scale', kind: 'week' },
-      { label: 'Month scale', kind: 'month' },
+      { label: '周刻度', kind: 'week' },
+      { label: '月刻度', kind: 'month' },
     ],
   };
 }
@@ -42,17 +42,17 @@ function buildWeekProfile(width) {
 function buildAxisTicks(profile) {
   if (profile.mode === 'week') {
     return [
-      { label: 'Today', left: 0 },
-      { label: '4w', left: profile.nearWidth },
-      { label: '12m', left: profile.totalWidth },
+      { label: '今天', left: 0 },
+      { label: '4周', left: profile.nearWidth },
+      { label: '12个月', left: profile.totalWidth },
     ];
   }
 
   return [
-    { label: 'Today', left: 0 },
-    { label: '7d', left: profile.dayWidth },
-    { label: '1m', left: profile.dayWidth + profile.weekWidth },
-    { label: '12m', left: profile.totalWidth },
+    { label: '今天', left: 0 },
+    { label: '7天', left: profile.dayWidth },
+    { label: '1个月', left: profile.dayWidth + profile.weekWidth },
+    { label: '12个月', left: profile.totalWidth },
   ];
 }
 

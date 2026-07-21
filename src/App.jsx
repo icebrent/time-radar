@@ -29,8 +29,8 @@ const TRACK_SHADOW = 'inset 0 0 0 1px rgba(148, 163, 184, 0.12)';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const VIEW_MODE_LABELS = {
-  day: 'Day mode',
-  week: 'Week mode',
+  day: '日视图',
+  week: '周视图',
 };
 
 function startOfToday() {
@@ -50,18 +50,18 @@ function addDays(date, days) {
 }
 
 function formatLead(days) {
-  if (days < 0) return 'Started';
-  if (days === 0) return 'Today';
-  if (days <= 14) return `${days}d`;
-  if (days <= 56) return `${Math.ceil(days / 7)}w`;
-  return `${Math.floor(days / 30)}m`;
+  if (days < 0) return '已开始';
+  if (days === 0) return '今天';
+  if (days <= 14) return `${days}天`;
+  if (days <= 56) return `${Math.ceil(days / 7)}周`;
+  return `${Math.floor(days / 30)}个月`;
 }
 
 function formatDisplayDays(days) {
   if (days <= 0) return '';
-  if (days <= 14) return `${days}d`;
-  if (days <= 56) return `${Math.ceil(days / 7)}w`;
-  return `${Math.floor(days / 30)}m`;
+  if (days <= 14) return `${days}天`;
+  if (days <= 56) return `${Math.ceil(days / 7)}周`;
+  return `${Math.floor(days / 30)}个月`;
 }
 
 function formatRange(start, displayEnd) {
@@ -145,7 +145,7 @@ function buildLegendExample(today, mode, width) {
     mode === 'week'
       ? {
           id: 'legend-demo',
-          title: 'Example event',
+          title: '示例事件',
           start: addDays(today, 7),
           displayEnd: addDays(today, 20),
           end: addDays(today, 21),
@@ -154,7 +154,7 @@ function buildLegendExample(today, mode, width) {
         }
       : {
           id: 'legend-demo',
-          title: 'Example event',
+          title: '示例事件',
           start: addDays(today, 2),
           displayEnd: addDays(today, 5),
           end: addDays(today, 6),
@@ -351,45 +351,45 @@ function validateManualEvent({ title, startDate, endDate }) {
   const trimmed = title.trim();
 
   if (!trimmed) {
-    return { ok: false, message: 'Please enter an event name' };
+    return { ok: false, message: '请输入事件名称' };
   }
 
   if (trimmed.length > 36) {
-    return { ok: false, message: 'Event name should be 36 characters or fewer' };
+    return { ok: false, message: '事件名称不能超过 36 个字符' };
   }
 
   if (!startDate) {
-    return { ok: false, message: 'Please select a start date' };
+    return { ok: false, message: '请选择开始日期' };
   }
 
   if (!endDate) {
-    return { ok: false, message: 'Please select an end date' };
+    return { ok: false, message: '请选择结束日期' };
   }
 
   const start = new Date(`${startDate}T00:00:00`);
   const end = new Date(`${endDate}T00:00:00`);
 
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return { ok: false, message: 'Invalid date' };
+    return { ok: false, message: '日期无效' };
   }
 
   if (end < start) {
-    return { ok: false, message: 'End date must be on or after start date' };
+    return { ok: false, message: '结束日期不能早于开始日期' };
   }
 
   return { ok: true };
 }
 
 function getWaitLines(item) {
-  return [`Starts in ${formatLead(item.startLeadDays)}`, `Start date ${toDateText(item.start)}`];
+  return [`距离开始还有 ${formatLead(item.startLeadDays)}`, `开始日期 ${toDateText(item.start)}`];
 }
 
 function getDurationLines(item) {
   const lines = [];
   if (item.displayDurationDays) {
-    lines.push(`Duration ${formatDisplayDays(item.displayDurationDays)}`);
+    lines.push(`持续时间 ${formatDisplayDays(item.displayDurationDays)}`);
   }
-  lines.push(`Date ${formatRange(item.start, item.displayEnd)}`);
+  lines.push(`日期 ${formatRange(item.start, item.displayEnd)}`);
   return lines;
 }
 
@@ -430,7 +430,7 @@ function EventBar({
         e.stopPropagation();
         onActivate();
       }}
-      aria-label={`${item.title} ${segmentKey === 'wait' ? 'wait segment' : 'duration segment'}`}
+      aria-label={`${item.title} ${segmentKey === 'wait' ? '等待时间段' : '事件持续时间段'}`}
       aria-pressed={isSelected}
     />
   );
@@ -480,7 +480,7 @@ export default function App() {
         setHasLoaded(true);
       } catch (err) {
         if (!alive) return;
-        setError(err.message || 'Failed to load calendar');
+        setError(err.message || '日历加载失败');
         setSourceEvents(getAllEvents());
         setHasLoaded(true);
       } finally {
@@ -531,10 +531,10 @@ export default function App() {
   };
 
   const order = [
-    ['within7', 'Within 7 days'],
-    ['thisMonth', 'This month'],
-    ['later', 'Later'],
-    ['active', 'Ongoing'],
+    ['within7', '7 天内'],
+    ['thisMonth', '本月'],
+    ['later', '更晚'],
+    ['active', '进行中'],
   ];
 
   function refreshEvents() {
@@ -563,7 +563,7 @@ export default function App() {
     setError('');
 
     if (!trimmed) {
-      setError('Please enter an ICS URL');
+      setError('请输入 ICS 地址');
       return;
     }
 
@@ -697,16 +697,15 @@ export default function App() {
     <div className="app-page" onClick={handleGlobalSurfaceClick}>
       <div className="app-shell">
         <section className="hero-card">
-          <div className="eyebrow">Demo</div>
-          <h1>Timeflow</h1>
+          <h1>TIME RADAR</h1>
 
           <div className="hero-grid single-col">
             <div className="info-card legend-card">
               <div className="legend-card-head">
-                <div className="info-title legend-title">How to read</div>
+                <div className="info-title legend-title">阅读说明</div>
 
                 <div className="legend-mode-controls">
-                  <div className="mode-switch" role="tablist" aria-label="Timeline mode">
+                  <div className="mode-switch" role="tablist" aria-label="时间轴模式">
                     {['day', 'week'].map((mode) => (
                       <button
                         key={mode}
@@ -723,9 +722,9 @@ export default function App() {
                   <button
                     className="legend-toggle-btn"
                     onClick={() => setIsLegendOpenMobile((prev) => !prev)}
-                    aria-label={isLegendOpenMobile ? 'Collapse legend' : 'Expand legend'}
+                    aria-label={isLegendOpenMobile ? '收起图例' : '展开图例'}
                   >
-                    {isLegendOpenMobile ? 'Hide' : 'Show'}
+                    {isLegendOpenMobile ? '隐藏' : '显示'}
                   </button>
                 </div>
               </div>
@@ -737,8 +736,7 @@ export default function App() {
                 ].join(' ')}
               >
                 <div className="legend-explain">
-                  Purple = waiting until start. Green = occupied event days. Hover on desktop to
-                  preview a segment, then click or tap to pin its details.
+                  紫色表示距离事件开始的等待时间，绿色表示事件占用的日期。在桌面端悬停可预览时间段，点击或轻触可固定显示详情。
                 </div>
 
                 <div className="axis-demo-wrap">
@@ -797,15 +795,15 @@ export default function App() {
           {(error || loading) && (
             <div className="top-status-stack">
               {error && <div className="status-card error">{error}</div>}
-              {loading && <div className="status-card">Syncing Google Calendar...</div>}
+              {loading && <div className="status-card">正在同步谷歌日历...</div>}
             </div>
           )}
         </section>
 
         <section className="list-card">
           <div className="list-head compact">
-            <div>Event</div>
-            <div>Timeline</div>
+            <div>事件</div>
+            <div>时间轴</div>
           </div>
 
           <div className="timeline-row-width-probe">
@@ -814,11 +812,11 @@ export default function App() {
 
           <div className="group-wrap">
             {!loading && hasLoaded && !error && items.length === 0 && (
-              <div className="empty-tip">No upcoming or active events</div>
+              <div className="empty-tip">暂无即将开始或正在进行的事件</div>
             )}
 
             {!loading && !hasLoaded && items.length === 0 && (
-              <div className="empty-tip">No upcoming or active events</div>
+              <div className="empty-tip">暂无即将开始或正在进行的事件</div>
             )}
 
             {order.map(([key, label]) => {
@@ -851,7 +849,7 @@ export default function App() {
                             <div className="title-row-inline compact-title-row">
                               <div className="event-title compact-title">{item.title}</div>
                               {item.source === 'manual' && (
-                                <span className="source-badge">Manual</span>
+                                <span className="source-badge">手动</span>
                               )}
                               {item.source === 'google' && (
                                 <span className="source-badge google">ICS</span>
@@ -861,7 +859,7 @@ export default function App() {
                             <button
                               className="expand-btn"
                               onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                              aria-label={isExpanded ? 'Collapse event details' : 'Expand event details'}
+                              aria-label={isExpanded ? '收起事件详情' : '展开事件详情'}
                             >
                               {isExpanded ? '▴' : '▾'}
                             </button>
@@ -871,10 +869,10 @@ export default function App() {
                             <div className="event-detail-block">
                               <div className="detail-row">
                                 <span className="detail-pill lead">
-                                  {item.isActive ? 'Started' : formatLead(item.startLeadDays)}
+                                  {item.isActive ? '已开始' : formatLead(item.startLeadDays)}
                                 </span>
                                 <span className="detail-pill">
-                                  {item.isAllDay ? 'All-day event' : 'Timed event'}
+                                  {item.isAllDay ? '全天事件' : '定时事件'}
                                 </span>
                                 {!!item.displayDurationDays && (
                                   <span className="detail-pill">
@@ -934,7 +932,7 @@ export default function App() {
 
       <div className="fab-stack">
         <button className="fab fab-manage" onClick={() => setIsManageDrawerOpen(true)}>
-          Manage
+          管理
         </button>
         <button className="fab fab-add" onClick={openQuickAdd}>
           +
@@ -956,19 +954,19 @@ export default function App() {
         >
           <div className="drawer-head">
             <button className="drawer-back-btn" onClick={() => setIsManageDrawerOpen(false)}>
-              ← Back
+              ← 返回
             </button>
             <div className="drawer-head-copy">
-              <div className="drawer-title">Manage & Sources</div>
-              <div className="drawer-subtitle">ICS settings and local manual events</div>
+              <div className="drawer-title">管理与数据源</div>
+              <div className="drawer-subtitle">ICS 设置与本地手动事件</div>
             </div>
           </div>
 
           <div className="drawer-body">
             <div className="drawer-section">
-              <div className="drawer-section-title">Google Calendar ICS</div>
+              <div className="drawer-section-title">谷歌日历 ICS</div>
               <div className="drawer-section-subtitle">
-                Long-lived data source config. Paste once, refresh when needed.
+                长期保存的数据源设置。粘贴一次，需要时即可刷新。
               </div>
 
               <div className="drawer-field-stack">
@@ -977,19 +975,19 @@ export default function App() {
                   type="text"
                   value={icsInput}
                   onChange={(e) => setIcsInput(e.target.value)}
-                  placeholder="Paste your Google Calendar ICS URL or /ics/... proxy URL"
+                  placeholder="粘贴谷歌日历 ICS 地址或 /ics/... 代理地址"
                 />
 
                 <div className="drawer-btn-row">
                   <button className="ics-btn" onClick={handleLoadCalendar} disabled={loading}>
-                    {loading ? 'Loading...' : 'Load Calendar'}
+                    {loading ? '加载中...' : '加载日历'}
                   </button>
                   <button
                     className="ics-btn ghost"
                     onClick={handleClearCalendar}
                     disabled={loading}
                   >
-                    Clear ICS
+                    清除 ICS
                   </button>
                 </div>
               </div>
@@ -1000,8 +998,8 @@ export default function App() {
             <div className="drawer-section">
               <div className="drawer-section-top">
                 <div>
-                  <div className="drawer-section-title">Manual events</div>
-                  <div className="drawer-section-subtitle">{manualEvents.length} local items</div>
+                  <div className="drawer-section-title">手动事件</div>
+                  <div className="drawer-section-subtitle">{manualEvents.length} 个本地事件</div>
                 </div>
 
                 <button
@@ -1011,12 +1009,12 @@ export default function App() {
                     openQuickAdd();
                   }}
                 >
-                  + Add
+                  + 添加
                 </button>
               </div>
 
               {manualEvents.length === 0 ? (
-                <div className="empty-manual">No manual events yet</div>
+                <div className="empty-manual">暂无手动事件</div>
               ) : (
                 <div className="manual-drawer-list">
                   {manualEvents.map((event) => (
@@ -1032,13 +1030,13 @@ export default function App() {
 
                       <div className="manual-item-actions">
                         <button className="mini-btn" onClick={() => handleEditManualEvent(event)}>
-                          Edit
+                          编辑
                         </button>
                         <button
                           className="mini-btn danger"
                           onClick={() => handleDeleteManualEvent(event.id)}
                         >
-                          Delete
+                          删除
                         </button>
                       </div>
                     </div>
@@ -1067,8 +1065,8 @@ export default function App() {
 
           <div className="sheet-head">
             <div>
-              <div className="sheet-title">{editingId ? 'Edit event' : 'Add event'}</div>
-              <div className="sheet-subtitle">Quick date-only local input for Timeflow.</div>
+              <div className="sheet-title">{editingId ? '编辑事件' : '添加事件'}</div>
+              <div className="sheet-subtitle">快速添加仅包含日期的本地事件。</div>
             </div>
 
             <button className="sheet-close-btn" onClick={closeQuickAdd}>
@@ -1078,19 +1076,19 @@ export default function App() {
 
           <div className="sheet-body">
             <div className="sheet-field">
-              <label className="field-label">Event name</label>
+              <label className="field-label">事件名称</label>
               <input
                 className="ics-input sheet-input"
                 type="text"
                 value={manualTitle}
                 onChange={(e) => setManualTitle(e.target.value)}
-                placeholder="Event name"
+                placeholder="事件名称"
               />
             </div>
 
             <div className="sheet-two-col">
               <div className="sheet-field">
-                <label className="field-label">Start date</label>
+                <label className="field-label">开始日期</label>
                 <input
                   className="ics-input sheet-input"
                   type="date"
@@ -1100,7 +1098,7 @@ export default function App() {
               </div>
 
               <div className="sheet-field">
-                <label className="field-label">End date</label>
+                <label className="field-label">结束日期</label>
                 <input
                   className="ics-input sheet-input"
                   type="date"
@@ -1110,12 +1108,12 @@ export default function App() {
               </div>
             </div>
 
-            {editingId && <div className="status-card">Editing selected manual event</div>}
+            {editingId && <div className="status-card">正在编辑所选手动事件</div>}
             {manualError && <div className="status-card error">{manualError}</div>}
 
             <div className="sheet-actions">
               <button className="ics-btn sheet-btn-primary" onClick={handleSaveManualEvent}>
-                {editingId ? 'Save Changes' : 'Add Event'}
+                {editingId ? '保存更改' : '添加事件'}
               </button>
               <button
                 className="ics-btn ghost sheet-btn-secondary"
@@ -1124,7 +1122,7 @@ export default function App() {
                   closeQuickAdd();
                 }}
               >
-                {editingId ? 'Cancel Edit' : 'Cancel'}
+                {editingId ? '取消编辑' : '取消'}
               </button>
             </div>
           </div>
