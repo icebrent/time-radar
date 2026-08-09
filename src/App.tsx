@@ -1,10 +1,11 @@
-import { useState, type MouseEvent } from 'react'
+import { useState } from 'react'
 import './App.css'
 import { AppLayout } from './components/AppLayout'
 import { QuickAddSheet } from './components/QuickAddSheet'
 import type { MainPage, RadarEvent } from './models/types'
 import { RadarPage } from './pages/RadarPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { scrollPageToTop } from './utils/motion'
 
 export default function App() {
   const [page, setPage] = useState<MainPage>('radar')
@@ -12,13 +13,8 @@ export default function App() {
   const [editingEvent, setEditingEvent] = useState<RadarEvent>()
 
   const openAdd = () => { setEditingEvent(undefined); setQuickAddOpen(true) }
-  const openEdit = (event: RadarEvent) => { setEditingEvent(event); setQuickAddOpen(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openEdit = (event: RadarEvent) => { setEditingEvent(event); setQuickAddOpen(true); scrollPageToTop() }
   const closeSheet = () => { setQuickAddOpen(false); setEditingEvent(undefined) }
-  const navigate = (next: MainPage) => { setPage(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  const handleMainClick = (event: MouseEvent<HTMLElement>) => {
-    if ((event.target as Element).closest('.quick-sheet')) return
-    if (quickAddOpen) closeSheet()
-  }
-
-  return <AppLayout page={page} onNavigate={navigate} onAdd={openAdd} onMainClick={handleMainClick}>{page === 'radar' ? <RadarPage /> : <SettingsPage onAdd={openAdd} onEdit={openEdit} />}<QuickAddSheet open={quickAddOpen} editingEvent={editingEvent} onClose={closeSheet} /></AppLayout>
+  const navigate = (next: MainPage) => { setPage(next); scrollPageToTop() }
+  return <AppLayout page={page} onNavigate={navigate} onAdd={openAdd}><div hidden={page !== 'radar'}><RadarPage /></div><div hidden={page !== 'settings'}><SettingsPage onAdd={openAdd} onEdit={openEdit} /></div><QuickAddSheet open={quickAddOpen} editingEvent={editingEvent} onClose={closeSheet} /></AppLayout>
 }

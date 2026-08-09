@@ -2047,6 +2047,20 @@ button:active:not(:disabled) {
 @media (max-width: 720px) {
   .toast {
     right: 16px;
-    bottom: 92px;
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+@keyframes radar-overlay-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes radar-dialog-enter { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes radar-sheet-enter { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
+@keyframes radar-toast-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+:root { --background: #f5f6f5; --text-primary: var(--ink); --text-muted: var(--muted); --border: var(--line); --accent: var(--blue); --accent-strong: var(--blue-dark); --accent-soft: var(--blue-soft); --danger: var(--red); --danger-soft: var(--red-soft); --warning: #bb641f; --info: #355777; --success: #247a52; --motion-fast: 120ms; --motion-backdrop: 180ms; --motion-overlay: 220ms; --ease-enter: cubic-bezier(.2,.8,.2,1); --ease-exit: cubic-bezier(.4,0,1,1); }
+.ics-btn, .app-nav-btn, .mini-btn, .expand-btn { transition-duration: var(--motion-fast); transition-timing-function: var(--ease-enter); }
+.modal-backdrop, .sheet-overlay.open { animation: radar-overlay-fade-in var(--motion-backdrop) var(--ease-enter); }
+.modal-backdrop { padding: max(18px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); }
+.confirm-dialog { animation: radar-dialog-enter var(--motion-overlay) var(--ease-enter); }
+.quick-sheet.open { animation: radar-sheet-enter var(--motion-overlay) var(--ease-enter); }
+.toast { right: max(16px, env(safe-area-inset-right, 0px)); animation: radar-toast-enter var(--motion-backdrop) var(--ease-enter); }
+@media (max-width: 699px) { .app-page { padding-left: max(13px, env(safe-area-inset-left, 0px)); padding-right: max(13px, env(safe-area-inset-right, 0px)); } .toast { left: max(16px, env(safe-area-inset-left, 0px)); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }

@@ -1,6 +1,10 @@
 import type { ManualEventInput, RadarEvent } from '../models/types'
 import { addDays } from '../utils/dates'
 
+export function isManualEventDraftDirty(current: ManualEventInput, initial: ManualEventInput) {
+  return current.title !== initial.title || current.startDate !== initial.startDate || current.endDate !== initial.endDate
+}
+
 export function createManualEventPayload(input: ManualEventInput, existingId?: string | null): RadarEvent {
   const start = new Date(`${input.startDate}T00:00:00`)
   const displayEnd = new Date(`${input.endDate}T00:00:00`)

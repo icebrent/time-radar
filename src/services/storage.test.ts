@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DATA_KEY, LEGACY_GOOGLE_KEY, LEGACY_ICS_KEY, LEGACY_MANUAL_KEY, isTimeRadarData, loadData, replaceData } from './storage'
+import { DATA_KEY, LEGACY_GOOGLE_KEY, LEGACY_ICS_KEY, LEGACY_MANUAL_KEY, isTimeRadarData, loadData, parseTimeRadarImport, replaceData } from './storage'
 
 function memoryStorage(seed: Record<string, string> = {}): Storage {
   const data = new Map(Object.entries(seed))
@@ -38,5 +38,11 @@ describe('versioned Time Radar storage', () => {
     expect(loadData(target)).toEqual({ schemaVersion: 1, manualEvents: [], googleEvents: [], settings: { icsUrl: '' } })
     expect(isTimeRadarData({ schemaVersion: 2 })).toBe(false)
     expect(replaceData({ schemaVersion: 2 }, target)).toBe(false)
+  })
+
+  it('parses and validates an import before any replacement is requested', () => {
+    expect(parseTimeRadarImport('{broken')).toEqual({ ok: false, reason: 'json' })
+    expect(parseTimeRadarImport(JSON.stringify({ schemaVersion: 2 }))).toEqual({ ok: false, reason: 'schema' })
+    expect(parseTimeRadarImport(JSON.stringify({ schemaVersion: 1, manualEvents: [], googleEvents: [], settings: { icsUrl: '' } }))).toEqual({ ok: true, data: { schemaVersion: 1, manualEvents: [], googleEvents: [], settings: { icsUrl: '' } } })
   })
 })

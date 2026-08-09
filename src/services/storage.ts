@@ -33,6 +33,15 @@ function normalizeStoredEvent(value: unknown, source: RadarEvent['source']): Sto
   }
 }
 
+function isStoredEvent(value: unknown, source: RadarEvent['source']) {
+  if (!value || typeof value !== 'object') return false
+  const event = value as Record<string, unknown>
+  return event.source === source && typeof event.isAllDay === 'boolean'
+    && (event.rawStartInput === undefined || typeof event.rawStartInput === 'string')
+    && (event.rawEndInput === undefined || typeof event.rawEndInput === 'string')
+    && !!normalizeStoredEvent(value, source)
+}
+
 export function toStoredEvent(event: RadarEvent): StoredRadarEvent {
   return { ...event, start: event.start.toISOString(), end: event.end.toISOString(), displayEnd: event.displayEnd.toISOString() }
 }
@@ -46,8 +55,14 @@ export function isTimeRadarData(value: unknown): value is TimeRadarData {
   const data = value as Partial<TimeRadarData>
   return data.schemaVersion === 1 && Array.isArray(data.manualEvents) && Array.isArray(data.googleEvents)
     && !!data.settings && typeof data.settings.icsUrl === 'string'
-    && data.manualEvents.every(event => !!normalizeStoredEvent(event, 'manual'))
-    && data.googleEvents.every(event => !!normalizeStoredEvent(event, 'google'))
+    && data.manualEvents.every(event => isStoredEvent(event, 'manual'))
+    && data.googleEvents.every(event => isStoredEvent(event, 'google'))
+}
+
+export function parseTimeRadarImport(text: string): { ok: true; data: TimeRadarData } | { ok: false; reason: 'json' | 'schema' } {
+  let parsed: unknown
+  try { parsed = JSON.parse(text) } catch { return { ok: false, reason: 'json' } }
+  return isTimeRadarData(parsed) ? { ok: true, data: normalizeData(parsed) } : { ok: false, reason: 'schema' }
 }
 
 export function normalizeData(value: TimeRadarData): TimeRadarData {

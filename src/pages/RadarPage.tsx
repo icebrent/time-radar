@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from 'react'
 import { useTimeRadarData } from '../hooks/useTimeRadarData'
 import type { MappedRadarEvent, SegmentKey, SegmentSelection, ViewMode } from '../models/types'
 import { formatDisplayDays, formatLead, formatRange, startOfToday } from '../utils/dates'
@@ -31,6 +31,15 @@ export function RadarPage() {
   const legendExample = useMemo(() => buildLegendExample(today, viewMode, legendWidth), [legendWidth, today, viewMode])
 
   useEffect(() => { setSelected(null); setHovered(null) }, [viewMode])
+  useLayoutEffect(() => {
+    document.querySelectorAll<HTMLButtonElement>('.event-row .expand-btn').forEach((button, index) => {
+      const contentId = `time-event-detail-${index}`
+      const expanded = button.getAttribute('aria-label')?.startsWith('收起') ?? false
+      button.setAttribute('aria-expanded', String(expanded))
+      button.setAttribute('aria-controls', contentId)
+      button.closest('.event-row')?.querySelector<HTMLElement>('.event-detail-block')?.setAttribute('id', contentId)
+    })
+  }, [expandedId, items])
 
   const groups = {
     within7: items.filter(item => !item.isActive && item.startLeadDays <= 7),
