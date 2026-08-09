@@ -1,16 +1,17 @@
 import ICAL from 'ical.js';
+import type { RadarEvent } from '../models/types'
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function toStartOfDay(date) {
+function toStartOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-function addDays(date, days) {
+function addDays(date: Date, days: number) {
   return new Date(date.getTime() + days * DAY_MS);
 }
 
-function normalizeEndDate(startDate, endDate, isDateOnly) {
+function normalizeEndDate(startDate: Date, endDate: Date, isDateOnly: boolean) {
   const start = toStartOfDay(startDate);
   const end = toStartOfDay(endDate);
 
@@ -28,13 +29,13 @@ function normalizeEndDate(startDate, endDate, isDateOnly) {
   return end;
 }
 
-function buildDisplayEnd(startDate, normalizedEndDate) {
+function buildDisplayEnd(startDate: Date, normalizedEndDate: Date) {
   // 界面显示统一用“最后一天”
   const displayEnd = addDays(normalizedEndDate, -1);
   return displayEnd < startDate ? startDate : displayEnd;
 }
 
-export async function fetchGoogleCalendarIcs(icsUrl) {
+export async function fetchGoogleCalendarIcs(icsUrl: string): Promise<RadarEvent[]> {
   if (!icsUrl) {
     throw new Error('请先输入 ICS 地址');
   }
@@ -71,9 +72,10 @@ export async function fetchGoogleCalendarIcs(icsUrl) {
         end, // 内部：排他结束
         displayEnd, // 显示：最后一天
         isAllDay: event.startDate.isDate,
+        source: 'google' as const,
       };
     })
-    .filter(Boolean);
+    .filter((event): event is NonNullable<typeof event> => event !== null);
 
   return events;
 }

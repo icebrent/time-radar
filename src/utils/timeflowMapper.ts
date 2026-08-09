@@ -1,3 +1,5 @@
+import type { MappedRadarEvent, RadarEvent, ScaleProfile, TimelineSegment, ViewMode } from '../models/types'
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const DEFAULT_TIMELINE_WIDTH = 760;
@@ -6,7 +8,7 @@ export const YEAR_MAX_DAYS = 365;
 const BAR_INSET_RATIO = 0.1;
 const MIN_BAR_WIDTH_RATIO = 0.8;
 
-function buildDayProfile(width) {
+function buildDayProfile(width: number): Omit<ScaleProfile, 'axisTicks'> {
   return {
     mode: 'day',
     totalWidth: width,
@@ -25,13 +27,17 @@ function buildDayProfile(width) {
   };
 }
 
-function buildWeekProfile(width) {
+function buildWeekProfile(width: number): Omit<ScaleProfile, 'axisTicks'> {
   return {
     mode: 'week',
     totalWidth: width,
     nearDays: 28,
     nearWidth: width * (280 / DEFAULT_TIMELINE_WIDTH),
     primaryDivisions: 4,
+    dayWidth: 0,
+    weekWidth: 0,
+    daySegDays: 0,
+    weekSegEndDays: 0,
     pills: [
       { label: '周刻度', kind: 'week' },
       { label: '月刻度', kind: 'month' },
@@ -39,7 +45,7 @@ function buildWeekProfile(width) {
   };
 }
 
-function buildAxisTicks(profile) {
+function buildAxisTicks(profile: Omit<ScaleProfile, 'axisTicks'>) {
   if (profile.mode === 'week') {
     return [
       { label: '今天', left: 0 },
@@ -56,7 +62,7 @@ function buildAxisTicks(profile) {
   ];
 }
 
-export function getScaleProfile(mode = 'day', width = DEFAULT_TIMELINE_WIDTH) {
+export function getScaleProfile(mode: ViewMode = 'day', width = DEFAULT_TIMELINE_WIDTH): ScaleProfile {
   const safeWidth = Math.max(220, width || DEFAULT_TIMELINE_WIDTH);
   const baseProfile = mode === 'week' ? buildWeekProfile(safeWidth) : buildDayProfile(safeWidth);
   return {
@@ -65,17 +71,17 @@ export function getScaleProfile(mode = 'day', width = DEFAULT_TIMELINE_WIDTH) {
   };
 }
 
-function dayDiff(dateA, dateB) {
-  return Math.round((dateA - dateB) / DAY_MS);
+function dayDiff(dateA: Date, dateB: Date) {
+  return Math.round((dateA.getTime() - dateB.getTime()) / DAY_MS);
 }
 
-function clampDays(days) {
+function clampDays(days: number) {
   if (days <= 0) return 0;
   if (days >= YEAR_MAX_DAYS) return YEAR_MAX_DAYS;
   return days;
 }
 
-function mapDayModeDays(days, profile) {
+function mapDayModeDays(days: number, profile: ScaleProfile) {
   const d = clampDays(days);
 
   if (d <= profile.daySegDays) {
@@ -97,7 +103,7 @@ function mapDayModeDays(days, profile) {
   );
 }
 
-function mapWeekModeDays(days, profile) {
+function mapWeekModeDays(days: number, profile: ScaleProfile) {
   const d = clampDays(days);
 
   if (d <= profile.nearDays) {
@@ -109,7 +115,7 @@ function mapWeekModeDays(days, profile) {
   return profile.nearWidth + (passed / monthDays) * (profile.totalWidth - profile.nearWidth);
 }
 
-function mapTimelineDays(days, profile) {
+function mapTimelineDays(days: number, profile: ScaleProfile) {
   if (profile.mode === 'week') {
     return mapWeekModeDays(days, profile);
   }
@@ -117,7 +123,7 @@ function mapTimelineDays(days, profile) {
   return mapDayModeDays(days, profile);
 }
 
-function getBaseUnitPx(profile) {
+function getBaseUnitPx(profile: ScaleProfile) {
   if (profile.mode === 'week') {
     return profile.nearWidth / profile.primaryDivisions;
   }
@@ -125,7 +131,7 @@ function getBaseUnitPx(profile) {
   return profile.dayWidth / profile.daySegDays;
 }
 
-function buildSegmentGeometry(startDays, endDays, profile) {
+function buildSegmentGeometry(startDays: number, endDays: number, profile: ScaleProfile): TimelineSegment | null {
   const startPx = mapTimelineDays(startDays, profile);
   const endPx = mapTimelineDays(endDays, profile);
   const spanPx = Math.max(0, endPx - startPx);
@@ -151,7 +157,7 @@ function buildSegmentGeometry(startDays, endDays, profile) {
   };
 }
 
-export function mapEventsToTimeflow(events, today, mode = 'day', width = DEFAULT_TIMELINE_WIDTH) {
+export function mapEventsToTimeflow(events: RadarEvent[], today: Date, mode: ViewMode = 'day', width = DEFAULT_TIMELINE_WIDTH): MappedRadarEvent[] {
   const profile = getScaleProfile(mode, width);
 
   return events
