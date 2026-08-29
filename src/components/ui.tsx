@@ -1,12 +1,13 @@
+import { CalendarClock } from 'lucide-react'
 import { useCallback, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { useModalDialog } from '../hooks/useModalDialog'
 
 export function Button({ variant = 'primary', className = '', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger'; children: ReactNode }) {
-  return <button className={`ics-btn ${variant === 'secondary' ? 'ghost' : ''} ${variant === 'danger' ? 'danger-button' : ''} ${className}`} {...props}>{children}</button>
+  return <button className={`series-button series-button--${variant} ${className}`} {...props}>{children}</button>
 }
 
-export function EmptyState({ title, description, className = '' }: { title: string; description?: string; className?: string }) {
-  return <div className={`empty-state ${className}`}><strong>{title}</strong>{description && <p>{description}</p>}</div>
+export function EmptyState({ title, description, icon, action, className = '' }: { title: string; description?: string; icon?: ReactNode; action?: ReactNode; className?: string }) {
+  return <div className={`empty-state ${className}`}><span className="empty-state-icon">{icon ?? <CalendarClock size={24} aria-hidden="true" />}</span><h3>{title}</h3>{description && <p>{description}</p>}{action}</div>
 }
 
 export function ConfirmDialog({ title, description, confirmText, danger = false, onClose, onConfirm }: { title: string; description: string; confirmText: string; danger?: boolean; onClose: () => void; onConfirm: () => void }) {
