@@ -81,7 +81,10 @@ export function saveData(data: TimeRadarData, target: Storage = storage()) {
 export function loadData(target: Storage = storage()): TimeRadarData {
   const current = target.getItem(DATA_KEY)
   if (current) {
-    try { const parsed = JSON.parse(current); if (isTimeRadarData(parsed)) return normalizeData(parsed) } catch { /* fall through to legacy migration */ }
+    let parsed: unknown
+    try { parsed = JSON.parse(current) } catch { throw new Error('本地数据不是有效 JSON，请从备份导入恢复，或确认后清空数据。') }
+    if (!isTimeRadarData(parsed)) throw new Error('本地数据格式不兼容，请从 Time Radar 备份导入恢复。')
+    return normalizeData(parsed)
   }
 
   const data: TimeRadarData = {

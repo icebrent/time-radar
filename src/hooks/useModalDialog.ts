@@ -29,7 +29,7 @@ export function useModalDialog<T extends HTMLElement = HTMLElement>(onClose: () 
 
     const dialog = dialogRef.current
     const focusInitial = () => {
-      const target = initialFocus?.current ?? dialog?.querySelector<HTMLElement>('[data-autofocus], input:not([disabled]), button:not([disabled])')
+      const target = initialFocus?.current ?? dialog?.querySelector<HTMLElement>('[data-autofocus], input:not([disabled]), button:not([disabled])') ?? dialog
       target?.focus()
     }
     focusInitial()
@@ -49,15 +49,25 @@ export function useModalDialog<T extends HTMLElement = HTMLElement>(onClose: () 
       if (!focusable.length) { event.preventDefault(); current.focus(); return }
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      if (!current.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus() }
+      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     }
+    const containFocus = (event: FocusEvent) => {
+      const current = dialogRef.current
+      if (!current || [...document.querySelectorAll('[data-modal-dialog]')].at(-1) !== current) return
+      if (event.target instanceof Node && !current.contains(event.target)) focusInitial()
+    }
     document.addEventListener('keydown', keydown)
+    document.addEventListener('focusin', containFocus)
     return () => {
       document.removeEventListener('keydown', keydown)
+      document.removeEventListener('focusin', containFocus)
       openModalCount = Math.max(0, openModalCount - 1)
       if (openModalCount === 0) document.body.style.overflow = previousBodyOverflow
-      opener?.focus()
+      const remaining = [...document.querySelectorAll<HTMLElement>('[data-modal-dialog]')].filter(element => element !== dialog).at(-1)
+      if (opener?.isConnected && (!remaining || remaining.contains(opener))) opener.focus()
+      else remaining?.querySelector<HTMLElement>(focusableSelector)?.focus()
     }
   }, [active, initialFocus])
 

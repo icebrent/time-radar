@@ -6,9 +6,13 @@ import { useTimeRadarData } from '../hooks/useTimeRadarData'
 import type { RadarEvent } from '../models/types'
 import { toDateText } from '../utils/dates'
 import { Button, ConfirmDialog } from './ui'
+import { useOverlayPresence } from '../hooks/useOverlayPresence'
+import { useVisualViewport } from '../hooks/useVisualViewport'
 
 export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; editingEvent?: RadarEvent; onClose: () => void }) {
   const { saveManualEvent } = useTimeRadarData()
+  const { present, exiting } = useOverlayPresence(open)
+  const viewport = useVisualViewport(present)
   const [title, setTitle] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -23,7 +27,6 @@ export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; 
     endDate: editingEvent?.rawEndInput ?? (editingEvent ? toDateText(editingEvent.displayEnd) : ''),
   }), [editingEvent])
 
-  const reset = () => { setTitle(''); setStartDate(''); setEndDate(''); setError('') }
   useEffect(() => {
     if (!open) return
     setTitle(initial.title)
@@ -34,9 +37,9 @@ export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; 
   }, [initial, open])
 
   const dirty = isManualEventDraftDirty({ title, startDate, endDate }, initial)
-  const close = useCallback(() => { reset(); setDiscarding(false); onClose() }, [onClose])
-  const requestClose = useCallback(() => { if (dirty) setDiscarding(true); else close() }, [close, dirty])
-  const { dialogRef, titleId } = useModalDialog(requestClose, titleRef, open)
+  const close = useCallback(() => { setDiscarding(false); onClose() }, [onClose])
+  const requestClose = useCallback(() => { if (!open) return; if (dirty) setDiscarding(true); else close() }, [close, dirty, open])
+  const { dialogRef, titleId } = useModalDialog(requestClose, titleRef, present)
 
   const save = () => {
     const input = { title, startDate, endDate }
@@ -48,18 +51,18 @@ export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; 
       else endRef.current?.focus()
       return
     }
-    saveManualEvent(createManualEventPayload(input, editingEvent?.id))
-    close()
+    setError('')
+    if (saveManualEvent(createManualEventPayload(input, editingEvent?.id))) close()
   }
   const stop = (event: MouseEvent) => event.stopPropagation()
 
-  if (!open) return null
+  if (!present) return null
   const invalidTitle = !!error && (!title.trim() || title.trim().length > 36)
   const invalidStart = !!error && !invalidTitle && (!startDate || Number.isNaN(new Date(`${startDate}T00:00:00`).getTime()))
   const invalidEnd = !!error && !invalidTitle && !invalidStart
   return <>
-    <div className="sheet-overlay open" onMouseDown={event => { if (event.target === event.currentTarget) requestClose() }}>
-      <section ref={dialogRef} className="quick-sheet open" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} data-modal-dialog onMouseDown={stop}>
+    <div className={`sheet-overlay open ${exiting ? 'exiting' : ''}`} style={{ top: viewport.top, height: viewport.height, bottom: 'auto' }} onMouseDown={event => { if (event.target === event.currentTarget) requestClose() }}>
+      <section ref={dialogRef} className="quick-sheet open" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} data-modal-dialog onMouseDown={stop} {...(exiting || discarding ? { inert: '' } : {})}>
         <div className="sheet-grabber" />
         <div className="sheet-head"><div><h2 className="sheet-title" id={titleId}>{editingEvent ? '编辑事件' : '添加事件'}</h2><div className="sheet-subtitle">快速添加仅包含日期的本地事件。</div></div><button type="button" className="sheet-close-btn" onClick={requestClose} aria-label="关闭添加事件面板"><X size={20} /></button></div>
         <div className="sheet-body">
@@ -71,6 +74,6 @@ export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; 
         </div>
       </section>
     </div>
-    {discarding && <ConfirmDialog title="放弃未保存的更改？" description="关闭后，本次在快速添加中填写的内容不会保留。" confirmText="放弃更改" danger onClose={() => setDiscarding(false)} onConfirm={close} />}
+    <ConfirmDialog open={discarding} title="放弃未保存的更改？" description="关闭后，本次在快速添加中填写的内容不会保留。" confirmText="放弃更改" danger onClose={() => setDiscarding(false)} onConfirm={close} />
   </>
 }

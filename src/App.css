@@ -760,9 +760,14 @@ body {
 }
 
 .settings-card h2 {
-  margin: 0 0 6px;
+  margin: 0 0 10px;
   color: var(--ink);
-  font-size: 16px;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
 .settings-card > p,
@@ -2016,6 +2021,9 @@ button:active:not(:disabled) {
 
 .confirm-dialog {
   width: min(100%, 420px);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 22px;
   border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 20px;
@@ -2063,7 +2071,10 @@ button:active:not(:disabled) {
 .toast button {
   display: grid;
   place-items: center;
-  padding: 2px;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -2090,3 +2101,23 @@ button:active:not(:disabled) {
 .toast { right: max(16px, env(safe-area-inset-right, 0px)); animation: radar-toast-enter var(--motion-backdrop) var(--ease-enter); }
 @media (max-width: 699px) { .toast { left: max(16px, env(safe-area-inset-left, 0px)); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+
+.field-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.storage-status { margin-bottom: var(--radar-block-gap); overflow-wrap: anywhere; }
+.snapshot-status { color: #80521c; background: #fff7e8; }
+.snapshot-status button { display: block; margin-top: 7px; padding: 8px 0; border: 0; color: inherit; background: transparent; text-decoration: underline; cursor: pointer; }
+.top-status-stack { display: grid; gap: 8px; }
+.quick-sheet { max-height: calc(100% - max(16px, env(safe-area-inset-top, 0px))); overscroll-behavior: contain; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.quick-sheet input { scroll-margin-block: 16px; }
+.sheet-overlay.exiting, .modal-backdrop.exiting, .toast.exiting { pointer-events: none; }
+@keyframes radar-overlay-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes radar-dialog-exit { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(6px) scale(.985); } }
+@keyframes radar-sheet-exit { from { transform: translate(-50%, 0); } to { transform: translate(-50%, 100%); } }
+@keyframes radar-toast-exit { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px); } }
+.sheet-overlay.exiting, .modal-backdrop.exiting { animation: radar-overlay-fade-out var(--motion-overlay) var(--ease-exit) forwards; }
+.modal-backdrop.exiting .confirm-dialog { animation: radar-dialog-exit var(--motion-overlay) var(--ease-exit) forwards; }
+.sheet-overlay.exiting .quick-sheet { animation: radar-sheet-exit var(--motion-overlay) var(--ease-exit) forwards; }
+.toast.exiting { animation: radar-toast-exit var(--motion-overlay) var(--ease-exit) forwards; }
+.confirm-dialog-actions { flex-wrap: wrap; }
+.toast, .confirm-dialog { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

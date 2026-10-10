@@ -33,9 +33,10 @@ describe('versioned Time Radar storage', () => {
     expect(target.getItem(LEGACY_ICS_KEY)).toBeNull()
   })
 
-  it('falls back safely when stored JSON is invalid and rejects incompatible imports', () => {
+  it('reports corrupt stored JSON without overwriting it and rejects incompatible imports', () => {
     const target = memoryStorage({ [DATA_KEY]: '{broken' })
-    expect(loadData(target)).toEqual({ schemaVersion: 1, manualEvents: [], googleEvents: [], settings: { icsUrl: '' } })
+    expect(() => loadData(target)).toThrow('本地数据不是有效 JSON')
+    expect(target.getItem(DATA_KEY)).toBe('{broken')
     expect(isTimeRadarData({ schemaVersion: 2 })).toBe(false)
     expect(replaceData({ schemaVersion: 2 }, target)).toBe(false)
   })
