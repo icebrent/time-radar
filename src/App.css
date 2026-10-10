@@ -1898,11 +1898,8 @@ button:active:not(:disabled) {
     white-space: nowrap;
   }
 
-  .app-brand-text small {
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 500;
-    line-height: 1.2;
+  .app-brand-text strong > span {
+    display: block;
   }
 
   .app-nav {
