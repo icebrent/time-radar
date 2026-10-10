@@ -31,6 +31,12 @@ npm run build
 
 页面外壳、数据 Provider、UI 组件与存储边界和 Item Radar 使用相同的分层方式；时间轴和事件模型仍由 Time Radar 自己维护。
 
+## 网站图标
+
+`public/time-radar.svg` 是现有时钟图标的设计源文件。`public/favicon.png`（192×192）和 `public/favicon.ico`（包含 16×16、32×32、48×48）由该 SVG 生成；修改图标设计时应同步重新生成这两个文件。
+
+favicon 统一在 `index.html` 中声明，使用固定公开路径 `/favicon.png` 和 `/favicon.ico`，由 Vite 原样复制到 `dist/`。这些格式用于提高浏览器和图标抓取工具的兼容性，不保证 Vercel 控制台 Project Avatar 自动更新。
+
 ## 本地数据与迁移
 
 数据保存在当前浏览器的 `localStorage` 中，当前键为 `time-radar:data:v1`。首次加载会自动迁移旧键：
