@@ -1,4 +1,5 @@
 import type { RadarEvent, StoredRadarEvent, TimeRadarData } from '../models/types'
+import { validateCalendarInput } from '../domain/calendarUrl'
 
 export const DATA_KEY = 'time-radar:data:v1'
 export const LEGACY_MANUAL_KEY = 'timeflow-manual-events'
@@ -36,7 +37,13 @@ function normalizeStoredEvent(value: unknown, source: RadarEvent['source']): Sto
 function isStoredEvent(value: unknown, source: RadarEvent['source']) {
   if (!value || typeof value !== 'object') return false
   const event = value as Record<string, unknown>
-  return event.source === source && typeof event.isAllDay === 'boolean'
+  const dates = [event.start, event.end, event.displayEnd]
+  return typeof event.id === 'string' && !!event.id.trim() && typeof event.title === 'string' && !!event.title.trim()
+    && dates.every(date => typeof date === 'string' && Number.isFinite(Date.parse(date)) && new Date(date).toISOString() === date)
+    && Date.parse(String(event.end)) > Date.parse(String(event.start))
+    && Date.parse(String(event.displayEnd)) >= Date.parse(String(event.start))
+    && Date.parse(String(event.displayEnd)) <= Date.parse(String(event.end))
+    && event.source === source && typeof event.isAllDay === 'boolean'
     && (event.rawStartInput === undefined || typeof event.rawStartInput === 'string')
     && (event.rawEndInput === undefined || typeof event.rawEndInput === 'string')
     && !!normalizeStoredEvent(value, source)
@@ -55,14 +62,10 @@ export function isTimeRadarData(value: unknown): value is TimeRadarData {
   const data = value as Partial<TimeRadarData>
   return data.schemaVersion === 1 && Array.isArray(data.manualEvents) && Array.isArray(data.googleEvents)
     && !!data.settings && typeof data.settings.icsUrl === 'string'
+    && (!data.settings.icsUrl || !validateCalendarInput(data.settings.icsUrl))
     && data.manualEvents.every(event => isStoredEvent(event, 'manual'))
     && data.googleEvents.every(event => isStoredEvent(event, 'google'))
-}
-
-export function parseTimeRadarImport(text: string): { ok: true; data: TimeRadarData } | { ok: false; reason: 'json' | 'schema' } {
-  let parsed: unknown
-  try { parsed = JSON.parse(text) } catch { return { ok: false, reason: 'json' } }
-  return isTimeRadarData(parsed) ? { ok: true, data: normalizeData(parsed) } : { ok: false, reason: 'schema' }
+    && new Set(data.manualEvents.map(event => event.id)).size === data.manualEvents.length
 }
 
 export function normalizeData(value: TimeRadarData): TimeRadarData {
@@ -114,16 +117,6 @@ export function clearData(target: Storage = storage()) {
   target.removeItem(LEGACY_MANUAL_KEY)
   target.removeItem(LEGACY_GOOGLE_KEY)
   target.removeItem(LEGACY_ICS_KEY)
-}
-
-export function downloadData(data: TimeRadarData) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = `time-radar-${new Date().toISOString().slice(0, 10)}.json`
-  anchor.click()
-  URL.revokeObjectURL(url)
 }
 
 export { emptyData }

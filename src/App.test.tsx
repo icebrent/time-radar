@@ -5,6 +5,7 @@ import App from './App'
 import { TimeRadarDataProvider } from './hooks/useTimeRadarData'
 import { fetchGoogleCalendarIcs } from './integrations/googleCalendarIcs'
 import { DATA_KEY, emptyData } from './services/storage'
+import { encodeBackup } from './services/backup'
 import { Toast } from './components/Toast'
 
 vi.mock('./integrations/googleCalendarIcs', () => ({ fetchGoogleCalendarIcs: vi.fn() }))
@@ -14,10 +15,13 @@ const event = { id: 'example', title: '保留的事件', start: '2026-10-15T00:0
 const backup = { ...emptyData(), manualEvents: [event] }
 const mount = () => render(<TimeRadarDataProvider><App /></TimeRadarDataProvider>)
 const settings = () => fireEvent.click(screen.getByRole('button', { name: '设置' }))
-const upload = (text: () => Promise<string>) => fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [{ text }] } })
+const upload = (text: () => Promise<string>) => fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [{ size: 100, stream: () => new ReadableStream({ async start(controller) { try { controller.enqueue(new TextEncoder().encode(await text())); controller.close() } catch (error) { controller.error(error) } } }) }] } })
 
 beforeEach(() => {
   localStorage.clear()
+  // jsdom Blob lacks stream(); exercise the actual browser compatibility path.
+  vi.stubGlobal('CompressionStream', undefined)
+  vi.stubGlobal('DecompressionStream', undefined)
   fetchCalendar.mockReset()
   fetchCalendar.mockResolvedValue([])
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
@@ -28,6 +32,33 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('Radar conformance workflows', () => {
+  it('focuses an invalid migration code and imports a validated code only after confirmation', async () => {
+    mount(); settings()
+    const input = screen.getByLabelText('恢复备份')
+    fireEvent.change(input, { target: { value: 'B1G.invalid' } })
+    fireEvent.click(screen.getByRole('button', { name: '检查并恢复' }))
+    await screen.findByText(/仅支持 Time Radar/)
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(localStorage.getItem(DATA_KEY)).toBeNull()
+    fireEvent.change(input, { target: { value: await encodeBackup(backup) } })
+    fireEvent.click(screen.getByRole('button', { name: '检查并恢复' }))
+    await screen.findByRole('dialog')
+    expect(screen.getByText(/将导入 1 个手动事件/)).toBeTruthy()
+    expect(localStorage.getItem(DATA_KEY)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '覆盖并导入' }))
+    expect(JSON.parse(localStorage.getItem(DATA_KEY)!)).toEqual(backup)
+  })
+
+  it('imports a code text file through FileReader when Blob.stream is unavailable', async () => {
+    mount(); settings()
+    const file = new File([await encodeBackup(backup)], 'backup.txt', { type: 'text/plain' })
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } })
+    await screen.findByRole('dialog')
+    fireEvent.click(screen.getByRole('button', { name: '覆盖并导入' }))
+    expect(JSON.parse(localStorage.getItem(DATA_KEY)!)).toEqual(backup)
+  })
+
   it('distinguishes a first visit from a saved but empty dataset', () => {
     mount()
     expect(screen.getByRole('heading', { name: '添加第一个事件' })).toBeTruthy()
@@ -73,14 +104,14 @@ describe('Radar conformance workflows', () => {
     localStorage.setItem(DATA_KEY, JSON.stringify(emptyData()))
     mount(); settings()
     upload(async () => '{broken')
-    await screen.findByText(/不是有效的 JSON/)
+    await screen.findByText(/仅支持 Time Radar/)
     expect(screen.queryByRole('dialog')).toBeNull()
-    upload(async () => JSON.stringify(backup))
+    upload(async () => encodeBackup(backup))
     await screen.findByRole('dialog')
     expect(JSON.parse(localStorage.getItem(DATA_KEY)!).manualEvents).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    upload(async () => JSON.stringify(backup))
+    upload(async () => encodeBackup(backup))
     await screen.findByRole('dialog')
     const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage denied') })
     fireEvent.click(screen.getByRole('button', { name: '覆盖并导入' }))
@@ -105,8 +136,8 @@ describe('Radar conformance workflows', () => {
     localStorage.setItem(DATA_KEY, '{broken')
     mount(); settings()
     expect(screen.getByText(/读取本地数据失败/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: '导出 JSON' }).hasAttribute('disabled')).toBe(true)
-    upload(async () => JSON.stringify(backup))
+    expect(screen.getByRole('button', { name: '导出备份' }).hasAttribute('disabled')).toBe(true)
+    upload(async () => encodeBackup(backup))
     await screen.findByRole('dialog')
     expect(localStorage.getItem(DATA_KEY)).toBe('{broken')
     fireEvent.click(screen.getByRole('button', { name: '覆盖并导入' }))
@@ -135,7 +166,7 @@ describe('Radar conformance workflows', () => {
     let resolve!: (events: Awaited<ReturnType<typeof fetchGoogleCalendarIcs>>) => void
     fetchCalendar.mockReturnValue(new Promise(done => { resolve = done }))
     mount(); settings()
-    fireEvent.click(screen.getByRole('button', { name: '清空全部数据' }))
+    fireEvent.click(screen.getByRole('button', { name: '清空所有数据' }))
     fireEvent.click(screen.getByRole('button', { name: '全部清空' }))
     await act(async () => { resolve([{ ...event, start: new Date(event.start), end: new Date(event.end), displayEnd: new Date(event.displayEnd), source: 'google' }]) })
     expect(JSON.parse(localStorage.getItem(DATA_KEY)!)).toEqual(emptyData())

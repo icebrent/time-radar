@@ -1,10 +1,10 @@
-import { Download, FileUp, Plus, Trash2 } from 'lucide-react'
+import { Clipboard, Download, FileUp, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, ConfirmDialog, EmptyState } from '../components/ui'
 import { useTimeRadarData } from '../hooks/useTimeRadarData'
 import { validateCalendarInput } from '../domain/calendarUrl'
-import type { RadarEvent, TimeRadarData } from '../models/types'
-import { downloadData, parseTimeRadarImport } from '../services/storage'
+import type { RadarEvent } from '../models/types'
+import { decodeBackup, downloadBackup, encodeBackup, MAX_CODE_LENGTH, readBackupFile, type BackupEnvelope } from '../services/backup'
 import { toDateText } from '../utils/dates'
 
 export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (event: RadarEvent) => void }) {
@@ -14,22 +14,27 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
   const [deleting, setDeleting] = useState<RadarEvent>()
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [clearing, setClearing] = useState(false)
-  const [pendingImport, setPendingImport] = useState<TimeRadarData>()
+  const [pendingImport, setPendingImport] = useState<BackupEnvelope>()
   const [importOpen, setImportOpen] = useState(false)
   const [readingImport, setReadingImport] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [code, setCode] = useState('')
+  const [exportedCode, setExportedCode] = useState('')
+  const [backupError, setBackupError] = useState('')
+  const codeRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const icsRef = useRef<HTMLInputElement>(null)
   useEffect(() => setIcsInput(app.data.settings.icsUrl), [app.data.settings.icsUrl])
+  useEffect(() => { if (backupError && !readingImport) codeRef.current?.focus() }, [backupError, readingImport])
 
   const importFile = async (file?: File) => {
     if (!file) return
     setReadingImport(true)
+    setBackupError('')
     try {
-      const parsed = parseTimeRadarImport(await file.text())
-      if (!parsed.ok) app.showToast(parsed.reason === 'json' ? '导入失败：不是有效的 JSON 文件，请选择 Time Radar 导出的备份。' : '导入失败：schema 与 Time Radar 不兼容，请选择 schemaVersion: 1 的备份。', 'error')
-      else { setPendingImport(parsed.data); setImportOpen(true) }
-    } catch {
-      app.showToast('导入失败：无法读取文件，请检查文件是否可访问后重新选择。', 'error')
+      setPendingImport(await readBackupFile(file)); setImportOpen(true)
+    } catch (error) {
+      setBackupError(`导入失败：${error instanceof Error ? error.message : '无法读取备份文件，请重试。'}`)
     } finally {
       setReadingImport(false)
       if (fileRef.current) fileRef.current.value = ''
@@ -43,9 +48,27 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
     app.loadCalendar(icsInput)
   }
 
-  const exportData = () => {
-    try { downloadData(app.data) }
-    catch { app.showToast('导出失败：无法创建下载文件，请重试。', 'error') }
+  const importCode = async () => {
+    setReadingImport(true); setBackupError('')
+    try { setPendingImport(await decodeBackup(code)); setImportOpen(true) }
+    catch (error) { setBackupError(`导入失败：${error instanceof Error ? error.message : '迁移码无效。'}`) }
+    finally { setReadingImport(false) }
+  }
+
+  const exportData = async () => {
+    setExporting(true); setBackupError('')
+    try {
+      const backupCode = await encodeBackup(app.data)
+      await downloadBackup(app.data)
+      setExportedCode(backupCode)
+      app.showToast('备份文件和迁移码已生成')
+    } catch (error) { setBackupError(`导出失败：${error instanceof Error ? error.message : '无法生成备份，请重试。'}`) }
+    finally { setExporting(false) }
+  }
+
+  const copyCode = async () => {
+    try { await navigator.clipboard.writeText(exportedCode); app.showToast('迁移码已复制') }
+    catch { setBackupError('复制失败，请在上方选中迁移码并手动复制。') }
   }
 
   return <div className="settings-shell">
@@ -65,10 +88,20 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
     <section className="settings-card"><div className="settings-section-top"><div><h2>手动事件</h2><p>{app.manualEvents.length} 个本地事件</p></div><Button variant="secondary" className="settings-add-btn" onClick={onAdd}><Plus size={17} />添加</Button></div>
       {app.manualEvents.length === 0 ? <EmptyState className="empty-manual" title="暂无手动事件" description="使用添加按钮建立第一个本地事件。" /> : <div className="manual-settings-list">{app.manualEvents.map(event => <div key={event.id} className="manual-item"><div className="manual-item-main"><div className="manual-item-title" lang="ja">{event.title}</div><div className="manual-item-meta"><span>{event.rawStartInput || toDateText(event.start)}</span><span className="meta-sep">→</span><span>{event.rawEndInput || toDateText(event.displayEnd)}</span></div></div><div className="manual-item-actions"><button className="mini-btn" onClick={() => onEdit(event)}>编辑</button><button className="mini-btn danger" onClick={() => { setDeleting(event); setDeleteOpen(true) }}>删除</button></div></div>)}</div>}
     </section>
-    <section className="settings-card"><h2>数据管理</h2><p>导出文件包含 schemaVersion、ICS 设置、手动事件和当前日历快照。</p><div className="settings-btn-row"><Button variant="secondary" onClick={exportData} disabled={!app.canExport}><Download size={17} />导出 JSON</Button><Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={readingImport || importOpen}><FileUp size={17} />{readingImport ? '读取中...' : '导入 JSON'}</Button><input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={event => void importFile(event.target.files?.[0])} /></div></section>
-    <section className="settings-card danger-zone"><h2>危险操作</h2><p>清空会删除当前浏览器中的全部 Time Radar 数据。</p><Button variant="danger" onClick={() => setClearing(true)}><Trash2 size={17} />清空全部数据</Button></section>
-    {pendingImport && <ConfirmDialog open={importOpen} title="导入并覆盖全部数据？" description={`这会原子替换当前 ICS 设置、${app.data.manualEvents.length} 个手动事件和 ${app.data.googleEvents.length} 个日历快照事件。取消不会修改现有数据。`} confirmText="覆盖并导入" danger onClose={() => setImportOpen(false)} onConfirm={() => { if (app.importData(pendingImport)) { setFieldError(''); setImportOpen(false) } }} />}
+    <section className="settings-card backup-panel" aria-labelledby="backup-title"><span className="data-section-eyebrow">LOCAL DATA</span><h2 id="backup-title">数据备份</h2><p>备份包含 ICS 设置、手动事件和当前日历快照。迁移码包含个人数据与私人日历地址，请勿公开分享。</p>
+      <div className="backup-actions"><Button onClick={() => void exportData()} disabled={!app.canExport || exporting || readingImport || importOpen}><Download size={17} />{exporting ? '生成中...' : '导出备份'}</Button>{exportedCode && <Button variant="secondary" onClick={() => void copyCode()}><Clipboard size={17} />复制备份码</Button>}</div>
+      {exportedCode && <div className="backup-field"><label className="field-label" htmlFor="exported-backup-code">最近导出的 B1T 迁移码</label><textarea id="exported-backup-code" className="settings-input backup-code" readOnly value={exportedCode} rows={3} onFocus={event => event.target.select()} /><p className="field-hint">已同时下载为 .json.gz 备份文件。剪贴板不可用时可在这里手动复制。</p></div>}
+      <div className="backup-divider" />
+      <div className="backup-field">
+        <label className="field-label" htmlFor="backup-code">恢复备份</label><textarea ref={codeRef} id="backup-code" className="settings-input backup-code" value={code} maxLength={MAX_CODE_LENGTH} rows={4} placeholder="粘贴 B1T 迁移码" disabled={readingImport || importOpen} aria-invalid={!!backupError || undefined} aria-describedby={backupError ? 'backup-error' : 'backup-hint'} onChange={event => { setCode(event.target.value); setBackupError('') }} />
+        <p className="field-hint" id="backup-hint">读取与校验不会修改当前数据；确认恢复后才会覆盖。</p>
+        {backupError && <div className="status-card error" id="backup-error" role="alert">{backupError}</div>}
+      </div>
+      <div className="backup-actions backup-restore-actions"><Button variant="secondary" onClick={() => void importCode()} disabled={!code.trim() || readingImport || importOpen || exporting}><FileUp size={17} />{readingImport ? '验证中...' : '检查并恢复'}</Button><Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={readingImport || importOpen || exporting}><FileUp size={17} />选择备份文件</Button><input ref={fileRef} type="file" accept="application/gzip,.gz,text/plain,.txt" hidden onChange={event => void importFile(event.target.files?.[0])} /></div>
+    </section>
+    <section className="settings-card danger-zone"><span className="data-section-eyebrow">DANGER ZONE</span><h2>危险操作</h2><p>清空当前浏览器中的手动事件、日历快照与 ICS 设置。</p><Button variant="danger" onClick={() => setClearing(true)}><Trash2 size={17} />清空所有数据</Button></section>
+    {pendingImport && <ConfirmDialog open={importOpen} title="导入并覆盖全部数据？" description={`备份时间：${new Date(pendingImport.exportedAt).toLocaleString('zh-CN')}。将导入 ${pendingImport.data.manualEvents.length} 个手动事件、${pendingImport.data.googleEvents.length} 个日历快照事件，${pendingImport.data.settings.icsUrl ? '包含' : '不包含'} ICS 地址，并覆盖当前全部数据。取消不会修改现有数据。`} confirmText="覆盖并导入" danger onClose={() => setImportOpen(false)} onConfirm={() => { if (app.importData(pendingImport.data)) { setFieldError(''); setCode(''); setExportedCode(''); setImportOpen(false) } }} />}
     {deleting && <ConfirmDialog open={deleteOpen} title={<>删除“<span lang="ja">{deleting.title}</span>”？</>} description="该手动事件会从当前浏览器中永久删除。" confirmText="删除事件" danger onClose={() => setDeleteOpen(false)} onConfirm={() => { if (app.deleteManualEvent(deleting.id)) setDeleteOpen(false) }} />}
-    <ConfirmDialog open={clearing} title="清空全部数据？" description="此操作无法撤销。建议先导出 JSON 备份。" confirmText="全部清空" danger onClose={() => setClearing(false)} onConfirm={() => { if (app.clearAll()) { setFieldError(''); setClearing(false) } }} />
+    <ConfirmDialog open={clearing} title="清空全部数据？" description="此操作无法撤销。建议先导出备份文件。" confirmText="全部清空" danger onClose={() => setClearing(false)} onConfirm={() => { if (app.clearAll()) { setFieldError(''); setExportedCode(''); setClearing(false) } }} />
   </div>
 }
