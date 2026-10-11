@@ -66,7 +66,7 @@ function PrecisionLayer({ profile }: { profile: ScaleProfile }) {
 export function TooltipBubble({ segment, title, lines, trackWidth }: { segment: TimelineSegment; title: string; lines: string[]; trackWidth: number }) {
   const center = segment.left + segment.width / 2
   const style: CSSProperties = center < 90 ? { left: 12, transform: 'translateX(0)' } : center > trackWidth - 90 ? { left: trackWidth - 12, transform: 'translateX(-100%)' } : { left: center, transform: 'translateX(-50%)' }
-  return <div className="timeline-tooltip" style={style}><div className="timeline-tooltip-title">{title}</div>{lines.map(line => <div key={line} className="timeline-tooltip-line">{line}</div>)}</div>
+  return <div className="timeline-tooltip" style={style}><div className="timeline-tooltip-title" lang="ja">{title}</div>{lines.map(line => <div key={line} className="timeline-tooltip-line">{line}</div>)}</div>
 }
 
 export function TimelineTrack({ children, profile, tooltip, onPointerLeave, onBackgroundActivate }: { children: ReactNode; profile: ScaleProfile; tooltip?: ReactNode; onPointerLeave: () => void; onBackgroundActivate: () => void }) {

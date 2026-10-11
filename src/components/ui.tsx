@@ -12,7 +12,7 @@ export function EmptyState({ title, description, icon, action, className = '' }:
   return <div className={`empty-state ${className}`}><span className="empty-state-icon">{icon ?? <CalendarClock size={24} aria-hidden="true" />}</span><h3>{title}</h3>{description && <p>{description}</p>}{action}</div>
 }
 
-export function ConfirmDialog({ open = true, title, description, confirmText, danger = false, onClose, onConfirm }: { open?: boolean; title: string; description: string; confirmText: string; danger?: boolean; onClose: () => void; onConfirm: () => void }) {
+export function ConfirmDialog({ open = true, title, description, confirmText, danger = false, onClose, onConfirm }: { open?: boolean; title: ReactNode; description: string; confirmText: string; danger?: boolean; onClose: () => void; onConfirm: () => void }) {
   const { present, exiting } = useOverlayPresence(open)
   const viewport = useVisualViewport(present)
   const close = useCallback(onClose, [onClose])

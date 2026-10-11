@@ -31,6 +31,12 @@ npm run build
 
 页面外壳、数据 Provider、UI 组件与存储边界和 Item Radar 使用相同的分层方式；时间轴和事件模型仍由 Time Radar 自己维护。
 
+## 标题字体
+
+界面保持简体中文；ICS 和手动事件标题统一按日文显示，使用 `lang="ja"` 和日文字体栈，覆盖首页列表、时间轴提示、设置列表、标题输入框及删除确认中的事件名称。标题不做语言识别或翻译，原始数据保持不变。
+
+优先使用设备上已有的 Noto Sans JP、Hiragino Sans、Yu Gothic 或 Meiryo，不额外下载网页字体；实际字体取决于设备可用字体。偶尔输入的中文标题也会采用日文字形。
+
 ## 网站图标
 
 `public/time-radar.svg` 是现有时钟图标的设计源文件。`public/favicon.png`（192×192）和 `public/favicon.ico`（包含 16×16、32×32、48×48）由该 SVG 生成；修改图标设计时应同步重新生成这两个文件。
