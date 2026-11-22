@@ -1,18 +1,15 @@
 import ICAL from 'ical.js';
 import type { RadarEvent } from '../models/types'
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 function toStartOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 function addDays(date: Date, days: number) {
-  return new Date(date.getTime() + days * DAY_MS);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-function normalizeEndDate(startDate: Date, endDate: Date, isDateOnly: boolean) {
-  const start = toStartOfDay(startDate);
+function normalizeEndDate(start: Date, endDate: Date, isDateOnly: boolean) {
   const end = toStartOfDay(endDate);
 
   // 全天事件：Google ICS 常见为排他结束，直接保留
@@ -20,13 +17,13 @@ function normalizeEndDate(startDate: Date, endDate: Date, isDateOnly: boolean) {
     return end;
   }
 
-  // 定时事件：同一天内的事件也按“当天全天”处理
-  // 内部 end 统一保持排他结束
+  // 定时事件至少占用开始当天。
   if (end <= start) {
     return addDays(start, 1);
   }
 
-  return end;
+  // 定时事件在当天开始后结束时，占用结束当天。
+  return endDate.getTime() === end.getTime() ? end : addDays(end, 1);
 }
 
 function buildDisplayEnd(startDate: Date, normalizedEndDate: Date) {
@@ -62,7 +59,7 @@ export async function fetchGoogleCalendarIcs(icsUrl: string): Promise<RadarEvent
       if (!rawStart || !rawEnd) return null;
 
       const start = toStartOfDay(rawStart);
-      const end = normalizeEndDate(rawStart, rawEnd, event.startDate.isDate);
+      const end = normalizeEndDate(start, rawEnd, event.startDate.isDate);
       const displayEnd = buildDisplayEnd(start, end);
 
       return {
