@@ -2,14 +2,14 @@
 
 一个本地优先的时间事件雷达。它把未来一年内的手动事件与 Google Calendar ICS 事件映射为“等待时间”和“持续时间”，并提供日、周两种时间轴视图。
 
-## 本地运行
+## 安装与运行
 
 ```bash
 npm install
 npm run dev
 ```
 
-运行特征测试、TypeScript 严格检查和生产构建：
+### 构建与验证
 
 ```bash
 npm test
@@ -19,7 +19,7 @@ npm run build
 
 项目使用 Node.js 24.x 和 npm 11.x。`npm run build` 会先执行与 `npm run typecheck` 相同的 TypeScript 严格检查，再生成 `dist/`。
 
-## 架构
+## 技术架构
 
 - `src/pages/`：雷达与设置页面。
 - `src/components/`：布局、时间轴、快速添加、表单和反馈组件。
@@ -55,7 +55,7 @@ npm run build
 
 favicon 统一在 `index.html` 中声明，使用固定公开路径 `/favicon.png` 和 `/favicon.ico`，由 Vite 原样复制到 `dist/`。这些格式用于提高浏览器和图标抓取工具的兼容性，不保证 Vercel 控制台 Project Avatar 自动更新。
 
-## 本地数据与迁移
+## 数据存储、隐私与迁移
 
 数据保存在当前浏览器的 `localStorage` 中，当前键为 `time-radar:data:v1`。首次加载会自动迁移旧键：
 
@@ -83,7 +83,9 @@ Dialog 和快速添加 Sheet 支持键盘焦点约束、取消及焦点恢复。
 
 `npm test` 包含领域特征测试及 React/jsdom 工作流回归测试，覆盖存储失败、导入确认、同步重试、过期请求隔离、嵌套浮层焦点和 Toast 计时。
 
-## ICS 代理
+## 部署与 ICS 代理
+
+手动事件和时间轴可以使用静态构建产物。若要同步日历，部署时还需提供仓库 `api/` 下的同源代理。仅发布 `dist/` 不包含该服务。
 
 前端通过同源 `/api/ics` 读取日历。代理只接受无凭据、无自定义端口的 HTTPS `calendar.google.com` 地址，并限制重定向、请求时长和响应大小。
 
