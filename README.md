@@ -1,13 +1,19 @@
 # Time Radar
 
-一个本地优先的时间事件雷达。它把未来一年内的手动事件与 Google Calendar ICS 事件映射为“等待时间”和“持续时间”，并提供日、周两种时间轴视图。
+Time Radar 用日、周两种时间轴展示未来一年内的事件。你可以查看距离一件事还有多久、它会持续几天，也可以把手动添加的事件和 Google Calendar 日程放在一起看。
+
+手动记录无需账号或服务器。日历同步需要[同源 ICS 代理](#部署与-ics-代理)。事件和订阅设置保存在当前浏览器，更换设备前请先[导出备份](#数据存储隐私与迁移)。
 
 ## 安装与运行
 
+使用 Node.js 24.x 和 npm 11.x，在仓库根目录执行以下命令。
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
+
+打开终端显示的地址，添加一个手动事件并切换日、周视图。普通 Vite 开发服务器不提供日历代理。
 
 ### 构建与验证
 
@@ -17,7 +23,7 @@ npm run typecheck
 npm run build
 ```
 
-项目使用 Node.js 24.x 和 npm 11.x。`npm run build` 会先执行与 `npm run typecheck` 相同的 TypeScript 严格检查，再生成 `dist/`。
+`npm run build` 会先执行与 `npm run typecheck` 相同的 TypeScript 严格检查，再生成 `dist/`。
 
 ## 技术架构
 
@@ -29,7 +35,7 @@ npm run build
 - `src/integrations/`：Google Calendar ICS 客户端集成。
 - `api/`：独立的 Vercel ICS 服务端代理。
 
-页面外壳、数据 Provider、UI 组件与存储边界和 Item Radar 使用相同的分层方式；时间轴和事件模型仍由 Time Radar 自己维护。
+时间轴和事件模型由本项目独立维护，开发与构建不依赖其他 Radar 项目。
 
 ## 设置页布局
 
@@ -87,8 +93,16 @@ Dialog 和快速添加 Sheet 支持键盘焦点约束、取消及焦点恢复。
 
 手动事件和时间轴可以使用静态构建产物。若要同步日历，部署时还需提供仓库 `api/` 下的同源代理。仅发布 `dist/` 不包含该服务。
 
-前端通过同源 `/api/ics` 读取日历。代理只接受无凭据、无自定义端口的 HTTPS `calendar.google.com` 地址，并限制重定向、请求时长和响应大小。
+前端向同源 `POST /api/ics` 发送 JSON 请求体，字段 `url` 保存订阅地址。旧版 GET 请求会返回 405，更新时请一起部署前端和代理，并刷新已打开的页面。运行 `npm test -- tests/ics.test.js` 可用模拟响应单独检查代理。
+
+- 代理仅接受 HTTPS 的 `calendar.google.com` 地址，不允许嵌入账号、密码或自定义端口。最多跟随 3 次重定向，每次重新校验目标。上游请求超时为 10 秒，响应上限为 2 MiB。
+- 订阅地址可用于读取私人日程。请求路径不含该地址，代理不回传上游错误详情，响应禁止缓存。代理仍能读取地址和日历内容，请只使用可信部署，不要记录请求体和响应正文。
+- 旧版查询参数可能已进入访问日志。升级不会删除旧日志。若地址曾泄露，请在 Google Calendar 中重置私人地址，再更新本机设置和备份。
 
 雷达按设备本地日期展示事件占用的自然日。跨日定时事件在当天零点之后结束时，时间轴包含结束当天。零点结束的跨日定时事件和全天事件均以排他结束日的前一天作为最后一天。已有日历快照会在下次成功同步后更新。
 
 普通 `vite` 开发服务器不模拟 Vercel Functions；需要本地验证真实 ICS 同步时请使用 Vercel 的本地开发环境，或创建 Preview Deployment。其他本地页面和手动事件功能可直接使用 `npm run dev`。
+
+## 许可证
+
+本项目原创代码采用 [MIT License](LICENSE)。图标组件使用 [Lucide](public/lucide-license.txt)，其他第三方依赖沿用各自的许可。用户日历内容不属于项目授权范围。
