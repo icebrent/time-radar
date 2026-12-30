@@ -36,9 +36,14 @@ export async function fetchGoogleCalendarIcs(icsUrl: string): Promise<RadarEvent
   if (!icsUrl) {
     throw new Error('请先输入 ICS 地址');
   }
-  
-  const proxyUrl = `/api/ics?url=${encodeURIComponent(icsUrl)}`;
-  const res = await fetch(proxyUrl);
+
+  const res = await fetch('/api/ics', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: icsUrl }),
+    cache: 'no-store',
+    redirect: 'error',
+  });
 
   if (!res.ok) {
     throw new Error(`ICS 拉取失败：${res.status}`);

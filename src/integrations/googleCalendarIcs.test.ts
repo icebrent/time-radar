@@ -22,6 +22,18 @@ function importEvent(start: string, end: string) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('keeps the subscription out of the request URL and refuses redirects', async () => {
+  const url = 'https://calendar.google.com/calendar/ical/example/basic.ics'
+  await importEvent('DTSTART:20261122T130000', 'DTEND:20261122T140000')
+  expect(fetch).toHaveBeenCalledWith('/api/ics', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+    cache: 'no-store',
+    redirect: 'error',
+  })
+})
+
 describe('Google Calendar ICS event dates', () => {
   it('includes the last occupied date of a cross-day timed event', async () => {
     const events = await importEvent('DTSTART:20261122T130000', 'DTEND:20261126T130000')

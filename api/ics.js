@@ -52,21 +52,29 @@ export async function fetchCalendar(url, fetchImpl = fetch) {
 }
 
 export default async function handler(req, res) {
-  if (req.method && req.method !== 'GET') {
-    res.setHeader('Allow', 'GET')
+  res.setHeader('Cache-Control', 'private, no-store')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST')
     return res.status(405).send('Method not allowed')
   }
+  if (req.headers?.['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    return res.status(415).send('Expected JSON')
+  }
+
+  let url
   try {
-    const rawUrl = Array.isArray(req.query?.url) ? undefined : req.query?.url
-    const url = validateCalendarUrl(rawUrl)
+    url = validateCalendarUrl(req.body?.url)
+  } catch {
+    return res.status(400).send('Invalid calendar URL')
+  }
+
+  try {
     const text = await fetchCalendar(url)
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8')
-    res.setHeader('Cache-Control', 'private, no-store')
-    res.setHeader('X-Content-Type-Options', 'nosniff')
     return res.status(200).send(text)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Proxy error'
-    const clientError = /^(Missing|Invalid|Only)/.test(message)
-    return res.status(clientError ? 400 : 502).send(message)
+  } catch {
+    // Upstream errors may contain the private subscription URL.
+    return res.status(502).send('Calendar fetch failed')
   }
 }
