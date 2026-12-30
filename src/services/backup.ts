@@ -8,8 +8,9 @@ export const MAX_CODE_LENGTH = 7_000_000
 export const MAX_JSON_BYTES = 5 * 1024 * 1024
 export const MAX_GZIP_BYTES = Math.floor((MAX_CODE_LENGTH - 4) * 3 / 4)
 const prefix = `B1${BACKUP_APPS['time-radar']}.`
-const invalid = () => new Error('备份损坏或格式无效，请重新导出 Time Radar 备份。')
-const tooLarge = () => new Error('备份超过容量限制（迁移码 7,000,000 字符，数据 5 MiB）。')
+export class BackupError extends Error {}
+const invalid = () => new BackupError('备份损坏或格式无效，请重新导出 Time Radar 备份。')
+const tooLarge = () => new BackupError('备份超过容量限制（迁移码 7,000,000 字符，数据 5 MiB）。')
 
 export interface BackupEnvelope {
   format: 'AULOS_BACKUP'
@@ -23,9 +24,9 @@ export interface BackupEnvelope {
 export function validateEnvelope(value: unknown): BackupEnvelope {
   if (!value || typeof value !== 'object') throw invalid()
   const envelope = value as BackupEnvelope
-  if (envelope.format !== 'AULOS_BACKUP' || envelope.version !== 1) throw new Error('不支持的备份封装版本。')
-  if (envelope.app !== 'time-radar') throw new Error('此备份不属于 Time Radar。')
-  if (envelope.schemaVersion !== 1 || !isTimeRadarData(envelope.data)) throw new Error('备份数据 schema 不兼容或事件数据无效。')
+  if (envelope.format !== 'AULOS_BACKUP' || envelope.version !== 1) throw new BackupError('不支持的备份封装版本。')
+  if (envelope.app !== 'time-radar') throw new BackupError('此备份不属于 Time Radar。')
+  if (envelope.schemaVersion !== 1 || !isTimeRadarData(envelope.data)) throw new BackupError('备份数据 schema 不兼容或事件数据无效。')
   if (typeof envelope.exportedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(envelope.exportedAt)
     || !Number.isFinite(Date.parse(envelope.exportedAt)) || new Date(envelope.exportedAt).toISOString() !== envelope.exportedAt) throw invalid()
   return envelope
@@ -74,7 +75,7 @@ export async function decompressGzip(bytes: Uint8Array<ArrayBuffer>): Promise<Ui
   let output: Uint8Array<ArrayBuffer>
   if (typeof DecompressionStream === 'function') {
     try { output = await collect(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')), MAX_JSON_BYTES) }
-    catch (error) { if (error instanceof Error && error.message.includes('容量')) throw error; throw invalid() }
+    catch (error) { if (error instanceof BackupError) throw error; throw invalid() }
   } else {
     const chunks: Uint8Array[] = []
     let length = 0
@@ -99,7 +100,7 @@ export async function decompressGzip(bytes: Uint8Array<ArrayBuffer>): Promise<Ui
 }
 
 export async function createBackupFile(data: TimeRadarData) {
-  if (!isTimeRadarData(data)) throw new Error('当前数据无效，无法导出。')
+  if (!isTimeRadarData(data)) throw new BackupError('当前数据无效，无法导出。')
   const envelope: BackupEnvelope = { format: 'AULOS_BACKUP', version: 1, app: 'time-radar', schemaVersion: 1, exportedAt: new Date().toISOString(), data }
   const json = JSON.stringify(envelope)
   if (json.length > MAX_JSON_BYTES) throw tooLarge()
@@ -107,7 +108,10 @@ export async function createBackupFile(data: TimeRadarData) {
 }
 
 export async function encodeBackup(data: TimeRadarData) {
-  const bytes = await createBackupFile(data)
+  return toBackupCode(await createBackupFile(data))
+}
+
+export function toBackupCode(bytes: Uint8Array) {
   let binary = ''
   for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192))
   const code = prefix + btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -120,7 +124,7 @@ export async function decodeBackup(input: string | Uint8Array<ArrayBuffer>): Pro
   if (typeof input === 'string') {
     if (input.length > MAX_CODE_LENGTH) throw tooLarge()
     const code = input.trim()
-    if (!code.startsWith(prefix)) throw new Error('仅支持 Time Radar 的 B1T. 迁移码，不接受旧版备份或其他应用的备份。')
+    if (!code.startsWith(prefix)) throw new BackupError('仅支持 Time Radar 的 B1T. 迁移码，不接受旧版备份或其他应用的备份。')
     const payload = code.slice(prefix.length)
     if (!/^[A-Za-z0-9_-]+$/.test(payload) || payload.length % 4 === 1) throw invalid()
     const binary = atob(payload.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - payload.length % 4) % 4))
@@ -146,19 +150,18 @@ export async function readBackupFile(file: File) {
         const reader = new FileReader()
         reader.onload = () => resolve(reader.result as ArrayBuffer)
         reader.onerror = () => reject(reader.error)
-        reader.onabort = () => reject(new Error('文件读取已取消'))
+        reader.onabort = () => reject(new BackupError('文件读取已取消'))
         reader.readAsArrayBuffer(file)
       }))
     }
   }
-  catch (error) { if (error instanceof Error && error.message.includes('容量')) throw error; throw new Error('无法读取文件，请检查文件是否可访问后重新选择。') }
+  catch (error) { if (error instanceof BackupError) throw error; throw new BackupError('无法读取文件，请检查文件是否可访问后重新选择。') }
   return bytes[0] === 31 && bytes[1] === 139
     ? decodeBackup(bytes)
     : decodeBackup(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 }
 
-export async function downloadBackup(data: TimeRadarData) {
-  const bytes = await createBackupFile(data)
+export function downloadBackup(bytes: Uint8Array<ArrayBuffer>) {
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/gzip' }))
   try {
     const anchor = document.createElement('a')

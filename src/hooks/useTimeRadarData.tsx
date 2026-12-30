@@ -3,7 +3,7 @@ import type { RadarEvent, TimeRadarData, ToastKind, ToastMessage } from '../mode
 import { fetchGoogleCalendarIcs } from '../integrations/googleCalendarIcs'
 import { ARCHIVE_KEYS, DATA_KEY, emptyData, hydrateEvent, isTimeRadarData, toStoredEvent } from '../services/storage'
 import { checkArchive, needsMigration, readArchive, withWriteLock, writeArchive, type WriteMode } from '../services/guardedStorage'
-import { validateCalendarInput } from '../domain/calendarUrl'
+import { CalendarFailure, validateCalendarInput } from '../domain/calendarUrl'
 
 interface TimeRadarContextValue {
   data: TimeRadarData
@@ -12,6 +12,7 @@ interface TimeRadarContextValue {
   loading: boolean
   error: string
   storageError: string
+  privacyEpoch: number
   canEdit: boolean
   blocked: boolean
   recoveryText: string | null
@@ -44,7 +45,7 @@ export function TimeRadarDataProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [hasLoaded, setHasLoaded] = useState(false)
-  const [syncAttempt, setSyncAttempt] = useState(0)
+  const [privacyEpoch, setPrivacyEpoch] = useState(0)
   const syncVersion = useRef(0)
   const controller = useRef<AbortController>()
   const [toast, setToast] = useState<ToastMessage>()
@@ -105,8 +106,10 @@ export function TimeRadarDataProvider({ children }: { children: ReactNode }) {
           else stop(result.reason)
           return false
         }
-        if (mode === 'calendar' || mode === 'restore' || mode === 'reset') invalidateSync()
-        if (mode === 'restore' || mode === 'calendar') setSyncAttempt(attempt => attempt + 1)
+        if (mode === 'calendar' || mode === 'restore' || mode === 'reset') {
+          invalidateSync()
+          setPrivacyEpoch(epoch => epoch + 1)
+        }
         archiveRef.current = result.archive
         setArchive(result.archive)
         setWriteError('')
@@ -123,6 +126,10 @@ export function TimeRadarDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const url = data.settings.icsUrl
     if (!url || blocked || legacy || !check()) return
+    if (validateCalendarInput(url)) {
+      setError('已暂停同步。请在设置中更新 Google 日历 ICS 地址，已有数据仍保留。')
+      return
+    }
     const version = ++syncVersion.current
     const request = new AbortController()
     controller.current = request
@@ -140,14 +147,14 @@ export function TimeRadarDataProvider({ children }: { children: ReactNode }) {
           active() && latest.settings.icsUrl === url ? { ...latest, googleEvents } : null)
         if (active() && !saved) setError('日历已读取，但快照保存失败。请检查浏览器存储后重新加载。')
       } catch (reason) {
-        if (active()) setError(`${reason instanceof Error ? reason.message : '日历加载失败'}。请检查 ICS 地址和网络后重新加载。`)
+        if (active()) setError(reason instanceof CalendarFailure ? reason.message : '日历加载失败，请检查地址和网络后重试。')
       } finally {
         if (active()) { setHasLoaded(true); setLoading(false) }
       }
     }
     void sync()
     return () => request.abort()
-  }, [data.settings.icsUrl, blocked, legacy, check, persist, syncAttempt])
+  }, [data.settings.icsUrl, blocked, legacy, check, persist, privacyEpoch])
 
   const storageError = blocked === 'denied' ? '无法读取本地存档，已禁止写入、导入和清空。请检查存储权限后重新载入。'
     : blocked === 'conflict' ? '其他页面已更改存档，本页已停止同步和写入。请先保留未保存的输入，再重新载入。'
@@ -212,7 +219,7 @@ export function TimeRadarDataProvider({ children }: { children: ReactNode }) {
 
   return <Context.Provider value={{
     data, events, manualEvents, loading, error, storageError, canEdit, hasLoaded, hasSavedData,
-    blocked: !!blocked, recoveryText, cleanupPending: archive.cleanupPending,
+    privacyEpoch, blocked: !!blocked, recoveryText, cleanupPending: archive.cleanupPending,
     toast, dismissToast: () => setToast(undefined), showToast, saveManualEvent, deleteManualEvent,
     loadCalendar, clearCalendar, importData, clearAll,
   }}>{children}</Context.Provider>

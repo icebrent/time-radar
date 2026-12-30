@@ -1,3 +1,4 @@
+import { CalendarFailure, validateCalendarInput } from '../domain/calendarUrl'
 import ICAL from 'ical.js';
 import type { RadarEvent } from '../models/types'
 
@@ -33,24 +34,32 @@ function buildDisplayEnd(startDate: Date, normalizedEndDate: Date) {
 }
 
 export async function fetchGoogleCalendarIcs(icsUrl: string, signal?: AbortSignal): Promise<RadarEvent[]> {
-  if (!icsUrl) {
-    throw new Error('请先输入 ICS 地址');
+  if (validateCalendarInput(icsUrl)) throw new CalendarFailure('input')
+  let text: string
+  try {
+    const res = await fetch('/api/ics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: icsUrl }),
+      ...(signal ? { signal } : {}),
+      cache: 'no-store',
+      redirect: 'error',
+    })
+    if (!res.ok) throw new CalendarFailure(res.status === 429 ? 'rate' : 'proxy')
+    text = await res.text()
+  } catch (error) {
+    if (error instanceof CalendarFailure) throw error
+    throw new CalendarFailure('network')
   }
-
-  const res = await fetch('/api/ics', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: icsUrl }),
-    ...(signal ? { signal } : {}),
-    cache: 'no-store',
-    redirect: 'error',
-  });
-
-  if (!res.ok) {
-    throw new Error(`ICS 拉取失败：${res.status}`);
+  try {
+    return parseCalendar(text)
+  } catch {
+    // Parser exceptions can include the offending line of a private event.
+    throw new CalendarFailure('parse')
   }
+}
 
-  const text = await res.text();
+function parseCalendar(text: string): RadarEvent[] {
   const jcalData = ICAL.parse(text);
   const comp = new ICAL.Component(jcalData);
   const vevents = comp.getAllSubcomponents('vevent');

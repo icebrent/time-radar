@@ -1,5 +1,5 @@
 import type { RadarEvent, StoredRadarEvent, TimeRadarData } from '../models/types'
-import { validateCalendarInput } from '../domain/calendarUrl'
+import { validateStoredCalendarInput } from '../domain/calendarUrl'
 
 export const DATA_KEY = 'time-radar:data:v1'
 export const LEGACY_MANUAL_KEY = 'timeflow-manual-events'
@@ -57,7 +57,7 @@ export function isTimeRadarData(value: unknown): value is TimeRadarData {
   const data = value as Partial<TimeRadarData>
   return data.schemaVersion === 1 && Array.isArray(data.manualEvents) && Array.isArray(data.googleEvents)
     && !!data.settings && typeof data.settings.icsUrl === 'string'
-    && (!data.settings.icsUrl || !validateCalendarInput(data.settings.icsUrl))
+    && (!data.settings.icsUrl || !validateStoredCalendarInput(data.settings.icsUrl))
     && data.manualEvents.every(event => isStoredEvent(event, 'manual'))
     && data.googleEvents.every(event => isStoredEvent(event, 'google'))
     && new Set(data.manualEvents.map(event => event.id)).size === data.manualEvents.length

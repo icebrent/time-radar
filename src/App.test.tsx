@@ -6,6 +6,7 @@ import type { RadarEvent } from './models/types'
 import { TimeRadarDataProvider } from './hooks/useTimeRadarData'
 import { fetchGoogleCalendarIcs } from './integrations/googleCalendarIcs'
 import { DATA_KEY, emptyData } from './services/storage'
+import * as backupService from './services/backup'
 import { encodeBackup } from './services/backup'
 import { Toast } from './components/Toast'
 
@@ -87,6 +88,76 @@ describe('Radar conformance workflows', () => {
       expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true)
     }
     expect(write).not.toHaveBeenCalled()
+  })
+
+  it('keeps a saved subscription out of the input until revealed and masks it again on exit', async () => {
+    localStorage.setItem(DATA_KEY, JSON.stringify({ ...backup, settings: { icsUrl: url } }))
+    mount(); settings()
+    const input = screen.getByLabelText('日历 ICS 地址') as HTMLInputElement
+    expect(input.value).toBe('')
+    expect(input.type).toBe('password')
+    fireEvent.click(screen.getByRole('button', { name: '显示 ICS 地址' }))
+    expect(input.value).toBe(url)
+    fireEvent(window, new Event('pagehide'))
+    expect(input.value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: '显示 ICS 地址' }))
+    fireEvent.click(screen.getByRole('button', { name: '首页' }))
+    expect(screen.queryByLabelText('日历 ICS 地址')).toBeNull()
+    settings()
+    expect((screen.getByLabelText('日历 ICS 地址') as HTMLInputElement).value).toBe('')
+    await waitFor(() => expect(fetchCalendar).toHaveBeenCalledTimes(1))
+  })
+
+  it('keeps unsupported old addresses exportable but never starts an upstream request', () => {
+    localStorage.setItem(DATA_KEY, JSON.stringify({ ...backup, settings: { icsUrl: 'https://calendar.google.com/calendar/old' } }))
+    mount(); settings()
+    expect(screen.getAllByText(/已暂停同步/).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: '导出备份' }).hasAttribute('disabled')).toBe(false)
+    expect(fetchCalendar).not.toHaveBeenCalled()
+  })
+
+  it('discards in-flight exports, pasted codes and revealed addresses on clear', async () => {
+    localStorage.setItem(DATA_KEY, JSON.stringify({ ...backup, settings: { icsUrl: url } }))
+    const download = vi.spyOn(backupService, 'downloadBackup').mockImplementation(() => {})
+    let finish!: (value: Uint8Array<ArrayBuffer>) => void
+    vi.spyOn(backupService, 'createBackupFile').mockReturnValueOnce(new Promise(done => { finish = done }))
+    mount(); settings()
+    fireEvent.change(screen.getByLabelText('恢复备份'), { target: { value: 'B1T.fixture' } })
+    fireEvent.click(screen.getByRole('button', { name: '显示 ICS 地址' }))
+    fireEvent.click(screen.getByRole('button', { name: '导出备份' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '清除 ICS' })) })
+    await act(async () => { finish(new Uint8Array([1, 2])) })
+    expect(download).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: '复制备份码' })).toBeNull()
+    expect((screen.getByLabelText('恢复备份') as HTMLTextAreaElement).value).toBe('')
+    expect((screen.getByLabelText('日历 ICS 地址') as HTMLInputElement).value).toBe('')
+    expect(JSON.parse(localStorage.getItem(DATA_KEY)!).settings.icsUrl).toBe('')
+  })
+
+  it('clears a previous export when loading a different calendar', async () => {
+    localStorage.setItem(DATA_KEY, JSON.stringify({ ...backup, settings: { icsUrl: url } }))
+    vi.spyOn(backupService, 'downloadBackup').mockImplementation(() => {})
+    mount(); settings()
+    fireEvent.click(screen.getByRole('button', { name: '导出备份' }))
+    await screen.findByLabelText('最近导出的 B1T 迁移码')
+    const other = 'https://calendar.google.com/calendar/ical/other/public/basic.ics'
+    fireEvent.change(screen.getByLabelText('日历 ICS 地址'), { target: { value: other } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '加载日历' })) })
+    expect(screen.queryByLabelText('最近导出的 B1T 迁移码')).toBeNull()
+    expect(screen.queryByRole('button', { name: '复制备份码' })).toBeNull()
+    expect(JSON.parse(localStorage.getItem(DATA_KEY)!).settings.icsUrl).toBe(other)
+  })
+
+  it('removes a stale export after deleting a manual event', async () => {
+    localStorage.setItem(DATA_KEY, JSON.stringify(backup))
+    vi.spyOn(backupService, 'downloadBackup').mockImplementation(() => {})
+    mount(); settings()
+    fireEvent.click(screen.getByRole('button', { name: '导出备份' }))
+    await screen.findByLabelText('最近导出的 B1T 迁移码')
+    fireEvent.click(screen.getByRole('button', { name: '删除' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除事件' })) })
+    expect(JSON.parse(localStorage.getItem(DATA_KEY)!).manualEvents).toHaveLength(0)
+    expect(screen.queryByLabelText('最近导出的 B1T 迁移码')).toBeNull()
   })
 
   it('focuses an invalid migration code and imports a validated code only after confirmation', async () => {
@@ -206,7 +277,8 @@ describe('Radar conformance workflows', () => {
     localStorage.setItem(DATA_KEY, JSON.stringify({ ...emptyData(), settings: { icsUrl: url }, googleEvents: [{ ...event, source: 'google' }] }))
     fetchCalendar.mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValue([])
     mount()
-    await waitFor(() => expect(screen.getAllByText(/Network unavailable/).length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(/日历加载失败，请检查地址/).length).toBeGreaterThan(0))
+    expect(screen.queryByText(/Network unavailable/)).toBeNull()
     expect(screen.getByText(/正在显示已保存的日历快照/)).toBeTruthy()
     settings()
     expect(screen.getByLabelText('日历 ICS 地址').hasAttribute('aria-invalid')).toBe(false)

@@ -2161,3 +2161,21 @@ button:active:not(:disabled) {
 .confirm-dialog-actions { flex-wrap: wrap; }
 .toast, .confirm-dialog { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+
+.ics-private-field { position: relative; min-width: 0; }
+.ics-private-field .ics-input { width: 100%; padding-right: 48px; }
+.ics-reveal {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.ics-reveal:focus-visible { outline: 2px solid #6f91ef; outline-offset: -3px; }

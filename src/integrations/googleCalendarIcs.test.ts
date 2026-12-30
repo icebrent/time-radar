@@ -70,3 +70,15 @@ describe('Google Calendar ICS event dates', () => {
     expect(event.displayEnd).toEqual(new Date(2026, 10, 1))
   })
 })
+
+it('does not disclose malformed calendar lines or network error text', async () => {
+  const marker = 'SYNTHETIC_PRIVATE_EVENT'
+  const url = 'https://calendar.google.com/calendar/ical/example/public/basic.ics'
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(new Response('BEGIN:VCALENDAR\r\n' + marker + '\r\nEND:VCALENDAR'))
+    .mockRejectedValueOnce(new Error(marker))
+    .mockResolvedValueOnce(new Response(marker, { status: 429 })))
+  await expect(fetchGoogleCalendarIcs(url)).rejects.toThrow(/^日历内容无法解析，已保留上次快照。$/)
+  await expect(fetchGoogleCalendarIcs(url)).rejects.toThrow(/^日历加载失败，请检查网络后重新加载。$/)
+  await expect(fetchGoogleCalendarIcs(url)).rejects.toThrow(/^日历同步过于频繁，请稍后重试。$/)
+})

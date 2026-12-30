@@ -23,5 +23,7 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# Local Time Radar recovery downloads
-time-radar-recovery-*.txt
+# Local calendars, backups and recovery downloads
+*.ics
+time-radar-*.json.gz
+time-radar-*.txt

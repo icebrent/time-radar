@@ -1,15 +1,27 @@
-import { Clipboard, Download, FileUp, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Eye, EyeOff, Clipboard, Download, FileUp, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, ConfirmDialog, EmptyState } from '../components/ui'
 import { useTimeRadarData } from '../hooks/useTimeRadarData'
 import { validateCalendarInput } from '../domain/calendarUrl'
 import type { RadarEvent } from '../models/types'
-import { decodeBackup, downloadBackup, encodeBackup, MAX_CODE_LENGTH, readBackupFile, type BackupEnvelope } from '../services/backup'
+import { BackupError, createBackupFile, decodeBackup, downloadBackup, toBackupCode, MAX_CODE_LENGTH, readBackupFile, type BackupEnvelope } from '../services/backup'
 import { toDateText } from '../utils/dates'
 
-export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (event: RadarEvent) => void }) {
+type SettingsProps = { onAdd: () => void; onEdit: (event: RadarEvent) => void }
+
+export function SettingsPage(props: SettingsProps) {
+  const { privacyEpoch, blocked } = useTimeRadarData()
+  // Drop sensitive drafts on source change, restore, reset or a stale tab.
+  return <SettingsForm key={privacyEpoch + ':' + blocked} {...props} />
+}
+
+function SettingsForm({ onAdd, onEdit }: SettingsProps) {
   const app = useTimeRadarData()
-  const [icsInput, setIcsInput] = useState(app.data.settings.icsUrl)
+  const savedUrl = app.blocked ? '' : app.data.settings.icsUrl
+  const [draft, setDraft] = useState<string | null>(null)
+  const [revealed, setRevealed] = useState(false)
+  const icsInput = draft ?? savedUrl
+  const generation = useRef(0)
   const [fieldError, setFieldError] = useState('')
   const [deleting, setDeleting] = useState<RadarEvent>()
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -24,15 +36,25 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
   const codeRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const icsRef = useRef<HTMLInputElement>(null)
-  useEffect(() => setIcsInput(app.data.settings.icsUrl), [app.data.settings.icsUrl])
-  useEffect(() => { if (backupError && !readingImport) codeRef.current?.focus() }, [backupError, readingImport])
+  useLayoutEffect(() => {
+    const hide = () => setRevealed(false)
+    window.addEventListener('pagehide', hide)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      generation.current++
+      window.removeEventListener('pagehide', hide)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [])
 
-  useEffect(() => {
-    if (!app.blocked) return
-    setImportOpen(false)
-    setClearing(false)
-    setDeleteOpen(false)
-  }, [app.blocked])
+  // Manual edits and new snapshots also invalidate an older export.
+  useLayoutEffect(() => {
+    generation.current++
+    setExportedCode('')
+    setExporting(false)
+  }, [app.data])
+
+  useEffect(() => { if (backupError && !readingImport) codeRef.current?.focus() }, [backupError, readingImport])
 
   const downloadRecovery = () => {
     if (!app.recoveryText) return
@@ -51,7 +73,7 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
     try {
       setPendingImport(await readBackupFile(file)); setImportOpen(true)
     } catch (error) {
-      setBackupError(`导入失败：${error instanceof Error ? error.message : '无法读取备份文件，请重试。'}`)
+      setBackupError(`导入失败：${error instanceof BackupError ? error.message : '无法读取备份文件，请重试。'}`)
     } finally {
       setReadingImport(false)
       if (fileRef.current) fileRef.current.value = ''
@@ -62,25 +84,34 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
     const validation = validateCalendarInput(icsInput)
     setFieldError(validation)
     if (validation) { icsRef.current?.focus(); return }
-    app.loadCalendar(icsInput)
+    setRevealed(false)
+    void app.loadCalendar(icsInput)
   }
 
   const importCode = async () => {
     setReadingImport(true); setBackupError('')
     try { setPendingImport(await decodeBackup(code)); setImportOpen(true) }
-    catch (error) { setBackupError(`导入失败：${error instanceof Error ? error.message : '迁移码无效。'}`) }
+    catch (error) { setBackupError(`导入失败：${error instanceof BackupError ? error.message : '迁移码无效。'}`) }
     finally { setReadingImport(false) }
   }
 
   const exportData = async () => {
-    setExporting(true); setBackupError('')
+    const ticket = ++generation.current
+    setExporting(true)
+    setBackupError('')
+    setExportedCode('')
     try {
-      const backupCode = await encodeBackup(app.data)
-      await downloadBackup(app.data)
+      const bytes = await createBackupFile(app.data)
+      if (generation.current !== ticket) return
+      const backupCode = toBackupCode(bytes)
+      downloadBackup(bytes)
       setExportedCode(backupCode)
       app.showToast('备份文件和迁移码已生成')
-    } catch (error) { setBackupError(`导出失败：${error instanceof Error ? error.message : '无法生成备份，请重试。'}`) }
-    finally { setExporting(false) }
+    } catch (error) {
+      if (generation.current === ticket) setBackupError(error instanceof BackupError ? error.message : '导出失败，请重试。')
+    } finally {
+      if (generation.current === ticket) setExporting(false)
+    }
   }
 
   const copyCode = async () => {
@@ -99,10 +130,22 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
       <h2>谷歌日历 ICS</h2><p>地址会保存在当前浏览器中，并通过独立的服务端代理读取。</p>
       <div className="settings-field-stack">
         <label className="field-label" htmlFor="calendar-ics-url">日历 ICS 地址</label>
-        <input ref={icsRef} id="calendar-ics-url" className="ics-input settings-input" type="url" value={icsInput} onChange={event => { setIcsInput(event.target.value); setFieldError('') }} placeholder="https://calendar.google.com/…/basic.ics" aria-invalid={!!fieldError || undefined} aria-describedby={fieldError ? 'ics-field-error' : 'ics-url-hint'} />
-        <p id="ics-url-hint" className="field-hint">使用 Google Calendar 的 HTTPS ICS 地址，不含登录凭据或自定义端口。</p>
+        <div className="ics-private-field">
+          <input ref={icsRef} id="calendar-ics-url" className="ics-input settings-input"
+            type={revealed ? 'text' : 'password'} inputMode="url" autoComplete="off"
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            value={revealed ? icsInput : draft ?? ''}
+            onChange={event => { setDraft(event.target.value); setFieldError('') }}
+            placeholder={savedUrl && draft === null ? '已保存 · 地址已隐藏' : '粘贴 Google 日历 ICS 地址'}
+            aria-invalid={!!fieldError || undefined} aria-describedby={fieldError ? 'ics-field-error' : 'ics-url-hint'} />
+          <button className="ics-reveal" type="button" onClick={() => setRevealed(value => !value)}
+            aria-label={revealed ? '隐藏 ICS 地址' : '显示 ICS 地址'} aria-controls="calendar-ics-url">
+            {revealed ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
+        <p id="ics-url-hint" className="field-hint">可直接加载已保存地址，或粘贴新地址替换。请勿分享私人订阅链接。</p>
         {fieldError && <div className="status-card error" id="ics-field-error" role="alert">{fieldError}</div>}
-        <div className="settings-btn-row"><Button onClick={loadCalendar} disabled={app.loading || !app.canEdit}>{app.loading ? '加载中...' : '加载日历'}</Button><Button variant="secondary" onClick={app.clearCalendar} disabled={!app.canEdit}>清除 ICS</Button></div>
+        <div className="settings-btn-row"><Button onClick={loadCalendar} disabled={app.loading || !app.canEdit}>{app.loading ? '加载中...' : '加载日历'}</Button><Button variant="secondary" onClick={() => void app.clearCalendar()} disabled={!app.canEdit}>清除 ICS</Button></div>
       </div>
       {app.error && <div className="status-card error settings-status" role="alert">{app.error}</div>}
       {app.loading && <div className="status-card settings-status" role="status">正在同步谷歌日历...</div>}
@@ -115,15 +158,15 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
       {exportedCode && <div className="backup-field"><label className="field-label" htmlFor="exported-backup-code">最近导出的 B1T 迁移码</label><textarea id="exported-backup-code" className="settings-input backup-code" readOnly value={exportedCode} rows={3} onFocus={event => event.target.select()} /><p className="field-hint">已同时下载为 .json.gz 备份文件。剪贴板不可用时可在这里手动复制。</p></div>}
       <div className="backup-divider" />
       <div className="backup-field">
-        <label className="field-label" htmlFor="backup-code">恢复备份</label><textarea ref={codeRef} id="backup-code" className="settings-input backup-code" value={code} maxLength={MAX_CODE_LENGTH} rows={4} placeholder="粘贴 B1T 迁移码" disabled={readingImport || importOpen} aria-invalid={!!backupError || undefined} aria-describedby={backupError ? 'backup-error' : 'backup-hint'} onChange={event => { setCode(event.target.value); setBackupError('') }} />
+        <label className="field-label" htmlFor="backup-code">恢复备份</label><textarea ref={codeRef} id="backup-code" className="settings-input backup-code" value={code} maxLength={MAX_CODE_LENGTH} rows={4} placeholder="粘贴 B1T 迁移码" disabled={readingImport || importOpen} aria-invalid={!!backupError || undefined} aria-describedby={backupError ? 'backup-error' : 'backup-hint'} spellCheck={false} autoComplete="off" onChange={event => { setCode(event.target.value); setBackupError('') }} />
         <p className="field-hint" id="backup-hint">读取与校验不会修改当前数据；确认恢复后才会覆盖。</p>
         {backupError && <div className="status-card error" id="backup-error" role="alert">{backupError}</div>}
       </div>
       <div className="backup-actions backup-restore-actions"><Button variant="secondary" onClick={() => void importCode()} disabled={app.blocked || !code.trim() || readingImport || importOpen || exporting}><FileUp size={17} />{readingImport ? '验证中...' : '检查并恢复'}</Button><Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={app.blocked || readingImport || importOpen || exporting}><FileUp size={17} />选择备份文件</Button><input ref={fileRef} type="file" accept="application/gzip,.gz,text/plain,.txt" hidden onChange={event => void importFile(event.target.files?.[0])} /></div>
     </section>
     <section className="settings-card danger-zone"><span className="data-section-eyebrow">DANGER ZONE</span><h2>危险操作</h2><p>清空当前浏览器中的手动事件、日历快照与 ICS 设置。</p><Button variant="danger" disabled={app.blocked} onClick={() => setClearing(true)}><Trash2 size={17} />清空所有数据</Button></section>
-    {pendingImport && <ConfirmDialog open={importOpen} title="导入并覆盖全部数据？" description={`备份时间：${new Date(pendingImport.exportedAt).toLocaleString('zh-CN')}。将导入 ${pendingImport.data.manualEvents.length} 个手动事件、${pendingImport.data.googleEvents.length} 个日历快照事件，${pendingImport.data.settings.icsUrl ? '包含' : '不包含'} ICS 地址，并覆盖当前全部数据。取消不会修改现有数据。`} confirmText="覆盖并导入" danger onClose={() => setImportOpen(false)} onConfirm={async () => { if (await app.importData(pendingImport.data)) { setIcsInput(pendingImport.data.settings.icsUrl); setFieldError(''); setCode(''); setExportedCode(''); setImportOpen(false) } }} />}
+    {pendingImport && <ConfirmDialog open={importOpen} title="导入并覆盖全部数据？" description={`备份时间：${new Date(pendingImport.exportedAt).toLocaleString('zh-CN')}。将导入 ${pendingImport.data.manualEvents.length} 个手动事件、${pendingImport.data.googleEvents.length} 个日历快照事件，${pendingImport.data.settings.icsUrl ? '包含' : '不包含'} ICS 地址，并覆盖当前全部数据。${pendingImport.data.settings.icsUrl ? (validateCalendarInput(pendingImport.data.settings.icsUrl) ? '地址不符合当前同步规则，导入后暂停同步。' : '确认后将立即通过本站代理同步日历。') : ''}取消不会修改现有数据。`} confirmText="覆盖并导入" danger onClose={() => { setImportOpen(false); setPendingImport(undefined) }} onConfirm={async () => { if (await app.importData(pendingImport.data)) { setImportOpen(false) } }} />}
     {deleting && <ConfirmDialog open={deleteOpen} title={<>删除“<span lang="ja">{deleting.title}</span>”？</>} description="该手动事件会从当前浏览器中永久删除。" confirmText="删除事件" danger onClose={() => setDeleteOpen(false)} onConfirm={async () => { if (await app.deleteManualEvent(deleting.id)) setDeleteOpen(false) }} />}
-    <ConfirmDialog open={clearing} title="清空全部数据？" description="此操作无法撤销。建议先导出备份文件。" confirmText="全部清空" danger onClose={() => setClearing(false)} onConfirm={async () => { if (await app.clearAll()) { setCode(''); setPendingImport(undefined); setIcsInput(''); setFieldError(''); setExportedCode(''); setClearing(false) } }} />
+    <ConfirmDialog open={clearing} title="清空全部数据？" description="此操作无法撤销。建议先导出备份文件。" confirmText="全部清空" danger onClose={() => setClearing(false)} onConfirm={async () => { if (await app.clearAll()) { setClearing(false) } }} />
   </div>
 }
