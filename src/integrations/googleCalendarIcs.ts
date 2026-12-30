@@ -1,4 +1,5 @@
 import { CalendarFailure, validateCalendarInput } from '../domain/calendarUrl'
+import { toDateText } from '../utils/dates'
 import ICAL from 'ical.js';
 import type { RadarEvent } from '../models/types'
 
@@ -84,6 +85,10 @@ function parseCalendar(text: string): RadarEvent[] {
         end, // 内部：排他结束
         displayEnd, // 显示：最后一天
         isAllDay: event.startDate.isDate,
+        ...(event.startDate.isDate ? {
+          rawStartInput: toDateText(start),
+          rawEndInput: toDateText(displayEnd),
+        } : {}),
         source: 'google' as const,
       };
     })

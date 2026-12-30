@@ -1,19 +1,26 @@
-const DAY_MS = 24 * 60 * 60 * 1000
-
 export function startOfToday() {
   const now = new Date()
   return new Date(now.getFullYear(), now.getMonth(), now.getDate())
 }
 
 export function toDateText(date: Date) {
-  const year = date.getFullYear()
+  const year = String(date.getFullYear()).padStart(4, '0')
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
 
+export function parseLocalDate(value?: string): Date | undefined {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return
+  const date = new Date(value + 'T00:00:00')
+  // Reject rollover such as February 30, including in restored drafts.
+  return toDateText(date) === value ? date : undefined
+}
+
 export function addDays(date: Date, days: number) {
-  return new Date(date.getTime() + days * DAY_MS)
+  const result = new Date(date)
+  result.setDate(result.getDate() + days)
+  return result
 }
 
 export function formatLead(days: number) {

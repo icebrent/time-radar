@@ -56,6 +56,14 @@ describe('Google Calendar ICS event dates', () => {
     expect(event.displayEnd).toEqual(new Date(2026, 10, 25))
   })
 
+  it('records inclusive calendar dates only for all-day snapshots', async () => {
+    const [day] = await importEvent('DTSTART;VALUE=DATE:20261231', 'DTEND;VALUE=DATE:20270102')
+    expect([day.rawStartInput, day.rawEndInput]).toEqual(['2026-12-31', '2027-01-01'])
+    const [timed] = await importEvent('DTSTART:20261231T120000', 'DTEND:20261231T150000')
+    expect(timed.rawStartInput).toBeUndefined()
+    expect(timed.rawEndInput).toBeUndefined()
+  })
+
   it('keeps a timed event on a single day', async () => {
     const [event] = await importEvent('DTSTART:20261122T130000', 'DTEND:20261122T150000')
 

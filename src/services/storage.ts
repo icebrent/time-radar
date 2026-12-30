@@ -1,4 +1,5 @@
 import type { RadarEvent, StoredRadarEvent, TimeRadarData } from '../models/types'
+import { addDays, parseLocalDate } from '../utils/dates'
 import { validateStoredCalendarInput } from '../domain/calendarUrl'
 
 export const DATA_KEY = 'time-radar:data:v1'
@@ -49,7 +50,19 @@ export function toStoredEvent(event: RadarEvent): StoredRadarEvent {
 }
 
 export function hydrateEvent(event: StoredRadarEvent): RadarEvent {
-  return { ...event, start: new Date(event.start), end: new Date(event.end), displayEnd: new Date(event.displayEnd) }
+  // Date-only inputs refer to calendar days in the reader's time zone.
+  // Never infer a missing original time zone from a legacy timestamp.
+  if (event.isAllDay) {
+    const start = parseLocalDate(event.rawStartInput)
+    const displayEnd = parseLocalDate(event.rawEndInput)
+    if (start && displayEnd && start <= displayEnd) {
+      return { ...event, start, displayEnd, end: addDays(displayEnd, 1) }
+    }
+  }
+  return {
+    ...event, rawStartInput: undefined, rawEndInput: undefined,
+    start: new Date(event.start), end: new Date(event.end), displayEnd: new Date(event.displayEnd),
+  }
 }
 
 export function isTimeRadarData(value: unknown): value is TimeRadarData {
