@@ -32,7 +32,7 @@ function buildDisplayEnd(startDate: Date, normalizedEndDate: Date) {
   return displayEnd < startDate ? startDate : displayEnd;
 }
 
-export async function fetchGoogleCalendarIcs(icsUrl: string): Promise<RadarEvent[]> {
+export async function fetchGoogleCalendarIcs(icsUrl: string, signal?: AbortSignal): Promise<RadarEvent[]> {
   if (!icsUrl) {
     throw new Error('请先输入 ICS 地址');
   }
@@ -41,6 +41,7 @@ export async function fetchGoogleCalendarIcs(icsUrl: string): Promise<RadarEvent
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url: icsUrl }),
+    ...(signal ? { signal } : {}),
     cache: 'no-store',
     redirect: 'error',
   });

@@ -27,6 +27,23 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
   useEffect(() => setIcsInput(app.data.settings.icsUrl), [app.data.settings.icsUrl])
   useEffect(() => { if (backupError && !readingImport) codeRef.current?.focus() }, [backupError, readingImport])
 
+  useEffect(() => {
+    if (!app.blocked) return
+    setImportOpen(false)
+    setClearing(false)
+    setDeleteOpen(false)
+  }, [app.blocked])
+
+  const downloadRecovery = () => {
+    if (!app.recoveryText) return
+    const url = URL.createObjectURL(new Blob([app.recoveryText], { type: 'text/plain;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'time-radar-recovery-' + Date.now() + '.txt'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   const importFile = async (file?: File) => {
     if (!file) return
     setReadingImport(true)
@@ -73,6 +90,11 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
 
   return <div className="settings-shell">
     <header className="settings-page-header"><span className="settings-eyebrow">PREFERENCES</span><h1>设置</h1><p>管理日历数据源、本地事件与数据备份。</p></header>
+    {app.recoveryText && <section className="settings-card">
+      <h2>保留异常存档</h2>
+      <p>原始数据可能包含私人地址和事件。请私下保存供排查，不能直接作为 B1T 导入。确认恢复或清空会替换异常存档。</p>
+      <Button variant="secondary" onClick={downloadRecovery}>下载原始数据</Button>
+    </section>}
     <section className="settings-card">
       <h2>谷歌日历 ICS</h2><p>地址会保存在当前浏览器中，并通过独立的服务端代理读取。</p>
       <div className="settings-field-stack">
@@ -80,7 +102,7 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
         <input ref={icsRef} id="calendar-ics-url" className="ics-input settings-input" type="url" value={icsInput} onChange={event => { setIcsInput(event.target.value); setFieldError('') }} placeholder="https://calendar.google.com/…/basic.ics" aria-invalid={!!fieldError || undefined} aria-describedby={fieldError ? 'ics-field-error' : 'ics-url-hint'} />
         <p id="ics-url-hint" className="field-hint">使用 Google Calendar 的 HTTPS ICS 地址，不含登录凭据或自定义端口。</p>
         {fieldError && <div className="status-card error" id="ics-field-error" role="alert">{fieldError}</div>}
-        <div className="settings-btn-row"><Button onClick={loadCalendar} disabled={app.loading}>{app.loading ? '加载中...' : '加载日历'}</Button><Button variant="secondary" onClick={app.clearCalendar} disabled={app.loading}>清除 ICS</Button></div>
+        <div className="settings-btn-row"><Button onClick={loadCalendar} disabled={app.loading || !app.canEdit}>{app.loading ? '加载中...' : '加载日历'}</Button><Button variant="secondary" onClick={app.clearCalendar} disabled={!app.canEdit}>清除 ICS</Button></div>
       </div>
       {app.error && <div className="status-card error settings-status" role="alert">{app.error}</div>}
       {app.loading && <div className="status-card settings-status" role="status">正在同步谷歌日历...</div>}
@@ -89,7 +111,7 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
       {app.manualEvents.length === 0 ? <EmptyState className="empty-manual" title="暂无手动事件" description="使用添加按钮建立第一个本地事件。" /> : <div className="manual-settings-list">{app.manualEvents.map(event => <div key={event.id} className="manual-item"><div className="manual-item-main"><div className="manual-item-title" lang="ja">{event.title}</div><div className="manual-item-meta"><span>{event.rawStartInput || toDateText(event.start)}</span><span className="meta-sep">→</span><span>{event.rawEndInput || toDateText(event.displayEnd)}</span></div></div><div className="manual-item-actions"><button className="mini-btn" onClick={() => onEdit(event)}>编辑</button><button className="mini-btn danger" onClick={() => { setDeleting(event); setDeleteOpen(true) }}>删除</button></div></div>)}</div>}
     </section>
     <section className="settings-card backup-panel" aria-labelledby="backup-title"><span className="data-section-eyebrow">LOCAL DATA</span><h2 id="backup-title">数据备份</h2><p>备份包含 ICS 设置、手动事件和当前日历快照。迁移码包含个人数据与私人日历地址，请勿公开分享。</p>
-      <div className="backup-actions"><Button onClick={() => void exportData()} disabled={!app.canExport || exporting || readingImport || importOpen}><Download size={17} />{exporting ? '生成中...' : '导出备份'}</Button>{exportedCode && <Button variant="secondary" onClick={() => void copyCode()}><Clipboard size={17} />复制备份码</Button>}</div>
+      <div className="backup-actions"><Button onClick={() => void exportData()} disabled={!app.canEdit || exporting || readingImport || importOpen}><Download size={17} />{exporting ? '生成中...' : '导出备份'}</Button>{exportedCode && <Button variant="secondary" onClick={() => void copyCode()}><Clipboard size={17} />复制备份码</Button>}</div>
       {exportedCode && <div className="backup-field"><label className="field-label" htmlFor="exported-backup-code">最近导出的 B1T 迁移码</label><textarea id="exported-backup-code" className="settings-input backup-code" readOnly value={exportedCode} rows={3} onFocus={event => event.target.select()} /><p className="field-hint">已同时下载为 .json.gz 备份文件。剪贴板不可用时可在这里手动复制。</p></div>}
       <div className="backup-divider" />
       <div className="backup-field">
@@ -97,11 +119,11 @@ export function SettingsPage({ onAdd, onEdit }: { onAdd: () => void; onEdit: (ev
         <p className="field-hint" id="backup-hint">读取与校验不会修改当前数据；确认恢复后才会覆盖。</p>
         {backupError && <div className="status-card error" id="backup-error" role="alert">{backupError}</div>}
       </div>
-      <div className="backup-actions backup-restore-actions"><Button variant="secondary" onClick={() => void importCode()} disabled={!code.trim() || readingImport || importOpen || exporting}><FileUp size={17} />{readingImport ? '验证中...' : '检查并恢复'}</Button><Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={readingImport || importOpen || exporting}><FileUp size={17} />选择备份文件</Button><input ref={fileRef} type="file" accept="application/gzip,.gz,text/plain,.txt" hidden onChange={event => void importFile(event.target.files?.[0])} /></div>
+      <div className="backup-actions backup-restore-actions"><Button variant="secondary" onClick={() => void importCode()} disabled={app.blocked || !code.trim() || readingImport || importOpen || exporting}><FileUp size={17} />{readingImport ? '验证中...' : '检查并恢复'}</Button><Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={app.blocked || readingImport || importOpen || exporting}><FileUp size={17} />选择备份文件</Button><input ref={fileRef} type="file" accept="application/gzip,.gz,text/plain,.txt" hidden onChange={event => void importFile(event.target.files?.[0])} /></div>
     </section>
-    <section className="settings-card danger-zone"><span className="data-section-eyebrow">DANGER ZONE</span><h2>危险操作</h2><p>清空当前浏览器中的手动事件、日历快照与 ICS 设置。</p><Button variant="danger" onClick={() => setClearing(true)}><Trash2 size={17} />清空所有数据</Button></section>
-    {pendingImport && <ConfirmDialog open={importOpen} title="导入并覆盖全部数据？" description={`备份时间：${new Date(pendingImport.exportedAt).toLocaleString('zh-CN')}。将导入 ${pendingImport.data.manualEvents.length} 个手动事件、${pendingImport.data.googleEvents.length} 个日历快照事件，${pendingImport.data.settings.icsUrl ? '包含' : '不包含'} ICS 地址，并覆盖当前全部数据。取消不会修改现有数据。`} confirmText="覆盖并导入" danger onClose={() => setImportOpen(false)} onConfirm={() => { if (app.importData(pendingImport.data)) { setFieldError(''); setCode(''); setExportedCode(''); setImportOpen(false) } }} />}
-    {deleting && <ConfirmDialog open={deleteOpen} title={<>删除“<span lang="ja">{deleting.title}</span>”？</>} description="该手动事件会从当前浏览器中永久删除。" confirmText="删除事件" danger onClose={() => setDeleteOpen(false)} onConfirm={() => { if (app.deleteManualEvent(deleting.id)) setDeleteOpen(false) }} />}
-    <ConfirmDialog open={clearing} title="清空全部数据？" description="此操作无法撤销。建议先导出备份文件。" confirmText="全部清空" danger onClose={() => setClearing(false)} onConfirm={() => { if (app.clearAll()) { setFieldError(''); setExportedCode(''); setClearing(false) } }} />
+    <section className="settings-card danger-zone"><span className="data-section-eyebrow">DANGER ZONE</span><h2>危险操作</h2><p>清空当前浏览器中的手动事件、日历快照与 ICS 设置。</p><Button variant="danger" disabled={app.blocked} onClick={() => setClearing(true)}><Trash2 size={17} />清空所有数据</Button></section>
+    {pendingImport && <ConfirmDialog open={importOpen} title="导入并覆盖全部数据？" description={`备份时间：${new Date(pendingImport.exportedAt).toLocaleString('zh-CN')}。将导入 ${pendingImport.data.manualEvents.length} 个手动事件、${pendingImport.data.googleEvents.length} 个日历快照事件，${pendingImport.data.settings.icsUrl ? '包含' : '不包含'} ICS 地址，并覆盖当前全部数据。取消不会修改现有数据。`} confirmText="覆盖并导入" danger onClose={() => setImportOpen(false)} onConfirm={async () => { if (await app.importData(pendingImport.data)) { setIcsInput(pendingImport.data.settings.icsUrl); setFieldError(''); setCode(''); setExportedCode(''); setImportOpen(false) } }} />}
+    {deleting && <ConfirmDialog open={deleteOpen} title={<>删除“<span lang="ja">{deleting.title}</span>”？</>} description="该手动事件会从当前浏览器中永久删除。" confirmText="删除事件" danger onClose={() => setDeleteOpen(false)} onConfirm={async () => { if (await app.deleteManualEvent(deleting.id)) setDeleteOpen(false) }} />}
+    <ConfirmDialog open={clearing} title="清空全部数据？" description="此操作无法撤销。建议先导出备份文件。" confirmText="全部清空" danger onClose={() => setClearing(false)} onConfirm={async () => { if (await app.clearAll()) { setCode(''); setPendingImport(undefined); setIcsInput(''); setFieldError(''); setExportedCode(''); setClearing(false) } }} />
   </div>
 }

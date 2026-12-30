@@ -10,7 +10,7 @@ import { useOverlayPresence } from '../hooks/useOverlayPresence'
 import { useVisualViewport } from '../hooks/useVisualViewport'
 
 export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; editingEvent?: RadarEvent; onClose: () => void }) {
-  const { saveManualEvent } = useTimeRadarData()
+  const { saveManualEvent, canEdit, storageError } = useTimeRadarData()
   const { present, exiting } = useOverlayPresence(open)
   const viewport = useVisualViewport(present)
   const [title, setTitle] = useState('')
@@ -41,7 +41,7 @@ export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; 
   const requestClose = useCallback(() => { if (!open) return; if (dirty) setDiscarding(true); else close() }, [close, dirty, open])
   const { dialogRef, titleId } = useModalDialog(requestClose, titleRef, present)
 
-  const save = () => {
+  const save = async () => {
     const input = { title, startDate, endDate }
     const validation = validateManualEvent(input)
     if (!validation.ok) {
@@ -52,7 +52,7 @@ export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; 
       return
     }
     setError('')
-    if (saveManualEvent(createManualEventPayload(input, editingEvent?.id))) close()
+    if (await saveManualEvent(createManualEventPayload(input, editingEvent?.id))) close()
   }
   const stop = (event: MouseEvent) => event.stopPropagation()
 
@@ -70,7 +70,8 @@ export function QuickAddSheet({ open, editingEvent, onClose }: { open: boolean; 
           <div className="sheet-two-col"><div className="sheet-field"><label className="field-label" htmlFor="manual-start">开始日期</label><input ref={startRef} id="manual-start" className="ics-input sheet-input" type="date" value={startDate} onChange={event => setStartDate(event.target.value)} aria-invalid={invalidStart || undefined} aria-describedby={invalidStart ? 'manual-event-error' : undefined} /></div><div className="sheet-field"><label className="field-label" htmlFor="manual-end">结束日期</label><input ref={endRef} id="manual-end" className="ics-input sheet-input" type="date" value={endDate} onChange={event => setEndDate(event.target.value)} aria-invalid={invalidEnd || undefined} aria-describedby={invalidEnd ? 'manual-event-error' : undefined} /></div></div>
           {editingEvent && <div className="status-card">正在编辑所选手动事件</div>}
           {error && <div className="status-card error" id="manual-event-error">{error}</div>}
-          <div className="sheet-actions"><Button className="sheet-btn-primary" onClick={save}>{editingEvent ? '保存更改' : '添加事件'}</Button><Button variant="secondary" className="sheet-btn-secondary" onClick={requestClose}>{editingEvent ? '取消编辑' : '取消'}</Button></div>
+          {!canEdit && <div role="alert" className="status-card error">{storageError}</div>}
+          <div className="sheet-actions"><Button className="sheet-btn-primary" disabled={!canEdit} onClick={save}>{editingEvent ? '保存更改' : '添加事件'}</Button><Button variant="secondary" className="sheet-btn-secondary" onClick={requestClose}>{editingEvent ? '取消编辑' : '取消'}</Button></div>
         </div>
       </section>
     </div>

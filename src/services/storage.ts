@@ -9,11 +9,6 @@ export const LEGACY_ICS_KEY = 'timeflow-ics-url'
 const emptyData = (): TimeRadarData => ({ schemaVersion: 1, manualEvents: [], googleEvents: [], settings: { icsUrl: '' } })
 const storage = () => localStorage
 
-function safeArray(value: string | null): unknown[] {
-  if (!value) return []
-  try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : [] } catch { return [] }
-}
-
 function normalizeStoredEvent(value: unknown, source: RadarEvent['source']): StoredRadarEvent | null {
   if (!value || typeof value !== 'object') return null
   const event = value as Record<string, unknown>
@@ -81,9 +76,33 @@ export function saveData(data: TimeRadarData, target: Storage = storage()) {
   target.setItem(DATA_KEY, JSON.stringify(normalizeData(data)))
 }
 
-export function loadData(target: Storage = storage()): TimeRadarData {
-  const current = target.getItem(DATA_KEY)
-  if (current) {
+export const LEGACY_KEYS = [LEGACY_ICS_KEY, LEGACY_GOOGLE_KEY, LEGACY_MANUAL_KEY] as const
+export const ARCHIVE_KEYS = [DATA_KEY, ...LEGACY_KEYS] as const
+export type RawArchive = Record<typeof ARCHIVE_KEYS[number], string | null>
+
+export function readRaw(target: Storage = storage()): RawArchive {
+  return {
+    [DATA_KEY]: target.getItem(DATA_KEY),
+    [LEGACY_ICS_KEY]: target.getItem(LEGACY_ICS_KEY),
+    [LEGACY_GOOGLE_KEY]: target.getItem(LEGACY_GOOGLE_KEY),
+    [LEGACY_MANUAL_KEY]: target.getItem(LEGACY_MANUAL_KEY),
+  }
+}
+
+function legacyEvents(raw: string | null, source: RadarEvent['source']) {
+  if (raw === null) return []
+  const rows: unknown = JSON.parse(raw)
+  if (!Array.isArray(rows)) throw new Error('旧存档格式不兼容')
+  return rows.map(row => {
+    const event = normalizeStoredEvent(row, source)
+    if (!event) throw new Error('旧事件格式不兼容')
+    return event
+  })
+}
+
+export function decodeArchive(raw: RawArchive): TimeRadarData {
+  const current = raw[DATA_KEY]
+  if (current !== null) {
     let parsed: unknown
     try { parsed = JSON.parse(current) } catch { throw new Error('本地数据不是有效 JSON，请从备份导入恢复，或确认后清空数据。') }
     if (!isTimeRadarData(parsed)) throw new Error('本地数据格式不兼容，请从 Time Radar 备份导入恢复。')
@@ -92,16 +111,21 @@ export function loadData(target: Storage = storage()): TimeRadarData {
 
   const data: TimeRadarData = {
     schemaVersion: 1,
-    manualEvents: safeArray(target.getItem(LEGACY_MANUAL_KEY)).flatMap(event => normalizeStoredEvent(event, 'manual') ?? []),
-    googleEvents: safeArray(target.getItem(LEGACY_GOOGLE_KEY)).flatMap(event => normalizeStoredEvent(event, 'google') ?? []),
-    settings: { icsUrl: target.getItem(LEGACY_ICS_KEY)?.trim() ?? '' },
+    manualEvents: legacyEvents(raw[LEGACY_MANUAL_KEY], 'manual'),
+    googleEvents: legacyEvents(raw[LEGACY_GOOGLE_KEY], 'google'),
+    settings: { icsUrl: raw[LEGACY_ICS_KEY]?.trim() ?? '' },
   }
-  const hasLegacy = data.manualEvents.length > 0 || data.googleEvents.length > 0 || !!data.settings.icsUrl
-  if (hasLegacy) {
+  if (!isTimeRadarData(data)) throw new Error('旧存档内容不兼容')
+  return data
+}
+
+// Compatibility API for the original eventStore. The React app uses guardedStorage.
+export function loadData(target: Storage = storage()): TimeRadarData {
+  const raw = readRaw(target)
+  const data = decodeArchive(raw)
+  if (raw[DATA_KEY] === null && LEGACY_KEYS.some(key => raw[key] !== null)) {
     saveData(data, target)
-    target.removeItem(LEGACY_MANUAL_KEY)
-    target.removeItem(LEGACY_GOOGLE_KEY)
-    target.removeItem(LEGACY_ICS_KEY)
+    for (const key of LEGACY_KEYS) target.removeItem(key)
   }
   return data
 }
@@ -113,10 +137,8 @@ export function replaceData(value: unknown, target: Storage = storage()) {
 }
 
 export function clearData(target: Storage = storage()) {
+  for (const key of LEGACY_KEYS) target.removeItem(key)
   target.removeItem(DATA_KEY)
-  target.removeItem(LEGACY_MANUAL_KEY)
-  target.removeItem(LEGACY_GOOGLE_KEY)
-  target.removeItem(LEGACY_ICS_KEY)
 }
 
 export { emptyData }
